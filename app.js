@@ -87,7 +87,18 @@ async function onUser(u){
   if(!unsubCards)enterApp(u,master,s.exists()?s.data().nome:'');
  },()=>showGate('wait','Não foi possível ler seu cadastro.'));
 }
+
+function playIntro(){
+ const el=$('#intro');if(!el)return;
+ try{if(sessionStorage.getItem('rq-intro'))return;sessionStorage.setItem('rq-intro','1')}catch(e){}
+ el.hidden=false;let gone=false;
+ const end=()=>{if(gone)return;gone=true;el.classList.add('done');setTimeout(()=>{el.hidden=true;el.classList.remove('done')},380);document.removeEventListener('keydown',key)};
+ const key=e=>{if(e.key==='Escape'||e.key==='Enter'||e.key===' ')end()};
+ el.addEventListener('click',end,{once:true});document.addEventListener('keydown',key);
+ el.addEventListener('animationend',e=>{if(e.target===el&&e.animationName==='iout'){gone=true;el.hidden=true;document.removeEventListener('keydown',key)}});
+}
 function enterApp(u,master,nome){
+ playIntro();
  const {FS}=fb;me=u.uid;myName=String(nome||u.displayName||u.email||'').slice(0,120);names[me]=myName;
  $('#gate').hidden=true;$('#whoMe').textContent=u.email;$('#whoMe').hidden=false;$('#btnOut').hidden=false;$('#btnUsers').hidden=!master;
  $('#syncLine').textContent='Conectando ao backlog do time…';
@@ -389,25 +400,43 @@ function renderCards(){
 }
 const canDel=c=>!fb||amMaster||(!!me&&c.autor===me);
 let dashOn=true;try{dashOn=localStorage.getItem('rq-dash')!=='0'}catch(e){}
+let dashAnimDone=false;
 function renderDash(){
  const el=$('#dash');el.hidden=!dashOn;$('#dTog').setAttribute('aria-expanded',dashOn);$('#dTog span').textContent=dashOn?'Ocultar gráficos':'Mostrar gráficos';if(!dashOn)return;
  const base=cards.filter(c=>!ft||c.tipo===ft),N=base.length,fs=$('#fStatus').value;
  const pc=n=>N?Math.round(n*100/N):0,cor=i=>STCOR[i];
- const by=STATUS.map(s=>base.filter(c=>c.status===s));
- const mx=Math.max(1,...by.map(a=>a.length));
- const rows=STATUS.map((s,i)=>{const a=by[i],b=a.filter(c=>c.tipo==='bi').length,r=a.length-b;return `<button type="button" class="sr${fs===s?' on':''}" data-dst="${esc(s)}" title="${esc(s)}: ${a.length} card(s) — BI ${b}, Relatório ${r}. Clique para filtrar."><span class="n">${esc(s)}</span><span class="bar"><i style="width:${a.length*100/mx}%;background:${cor(i)}"></i></span><span class="v">${a.length} <small>${pc(a.length)}%</small></span></button>`}).join('');
- const done=by[4].length,p=pc(done),R=40,C=2*Math.PI*R;let off=0;
- const arcs=by.map((a,i)=>{if(!a.length||!N)return'';const L=a.length/N*C,o=`<circle r="${R}" cx="50" cy="50" fill="none" stroke="${cor(i)}" stroke-width="14" stroke-dasharray="${L} ${C-L}" stroke-dashoffset="${-off}" transform="rotate(-90 50 50)"><title>${esc(STATUS[i])}: ${a.length}</title></circle>`;off+=L;return o}).join('');
- const ready=by[2].length+by[3].length;
- const pr=['Alta','Média','Baixa'].map(x=>[x,base.filter(c=>c.prioridade===x).length]),pm=Math.max(1,...pr.map(x=>x[1]));
- const tb=cards.filter(c=>c.tipo==='bi').length,tr=cards.length-tb,tm=Math.max(1,tb,tr);
- const since=Date.now()-7*864e5;let mv=0,back=0;base.forEach(c=>c.historico.forEach(h=>{if(Date.parse(h.em)>=since){mv++;if(STATUS.indexOf(h.para)<STATUS.indexOf(h.de))back++}}));
- el.innerHTML=`<section class="pn"><h3>Cards por status <small>${N} card(s)${ft?' · '+esc(PLURAL[ft]):''}</small></h3>${rows}<p class="hint">Clique em um status para filtrar a lista abaixo.${fs?' <a href="#" data-dst="">Limpar filtro</a>':''}</p></section>
- <section class="pn"><h3>Progresso</h3><div class="donut"><svg viewBox="0 0 100 100" role="img" aria-label="${p}% concluído"><circle r="${R}" cx="50" cy="50" fill="none" stroke="var(--sub)" stroke-width="14"/>${arcs}</svg><div><div class="big">${p}%</div><div class="kv">concluído (${done} de ${N})</div><div class="kv">${ready} prontos para dev/validação</div></div></div>
- <div class="lg">${STATUS.map((s,i)=>`<span><i style="background:${cor(i)}"></i>${esc(s)}</span>`).join('')}</div></section>
- <section class="pn"><h3>Prioridade</h3>${pr.map(([x,n])=>`<div class="mrow"><span>${x}</span><span class="bar"><i style="width:${n*100/pm}%"></i></span><b>${n}</b></div>`).join('')}
- <div class="sep"></div><h3>Tipo</h3><div class="mrow"><span>BI</span><span class="bar"><i style="width:${tb*100/tm}%"></i></span><b>${tb}</b></div><div class="mrow"><span>Relatório</span><span class="bar"><i class="sv" style="width:${tr*100/tm}%"></i></span><b>${tr}</b></div>
- <div class="sep"></div><div class="kv">Últimos 7 dias: <b style="color:var(--ink)">${mv}</b> mudança(s) de status${back?`, ${back} retorno(s)`:''}</div></section>`;
+ const by=STATUS.map(s=>base.filter(c=>c.status===s)),cnt=by.map(a=>a.length);
+ const andamento=cnt[1]+cnt[2]+cnt[3],done=cnt[4],p=pc(done);
+ const tb=base.filter(c=>c.tipo==='bi').length,tr=N-tb;
+ // atividade: mudanças de status + criações + edições por dia (14 dias)
+ const day=864e5,t0=new Date();t0.setHours(0,0,0,0);const D=14,act=Array(D).fill(0);
+ const put=s=>{const t=Date.parse(s);if(!t)return;const i=D-1-Math.floor((t0.getTime()+day-1-t)/day);if(i>=0&&i<D)act[i]++};
+ let mv=0,back=0;const since=Date.now()-7*day;
+ base.forEach(c=>{c.historico.forEach(h=>{put(h.em);if(Date.parse(h.em)>=since){mv++;if(STATUS.indexOf(h.para)<STATUS.indexOf(h.de))back++}});put(c.criadoEm);put(c.editadoEm)});
+ const am=Math.max(1,...act),W=84,H=26,sx=i=>(i*(W/(D-1))).toFixed(1),sy=v=>(H-v/am*(H-3)).toFixed(1);
+ const pts=act.map((v,i)=>sx(i)+','+sy(v)).join(' ');
+ const spark=`<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Atividade nos últimos 14 dias"><path d="M0,${H} L${pts.replace(/ /g,' L')} L${W},${H} Z" fill="var(--solid)" opacity=".08"/><path class="l" d="M${pts.replace(/ /g,' L')}" fill="none" stroke="var(--solid)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${sx(D-1)}" cy="${sy(act[D-1])}" r="2.4" fill="var(--solid)"/></svg>`;
+ const R=15,C=2*Math.PI*R;
+ const ring=`<svg class="ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="${R}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="19" cy="19" r="${R}" fill="none" stroke="${cor(4)}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(p/100*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 19 19)"/></svg>`;
+ const kpi=(l,n,s,extra='',dot='')=>`<div class="kpi"><span class="kl">${dot?`<i class="kdot" style="background:${dot}"></i>`:''}${l}</span><span class="kn">${n}</span>${extra}<span class="ks">${s}</span></div>`;
+ const kp=[
+  kpi(ft?esc(PLURAL[ft]):'Cards no backlog',N,`<b>${tb}</b> BI · <b>${tr}</b> Relatório`,`<span class="split" style="grid-column:2;grid-row:2;width:64px;align-self:center"><i style="width:${N?tb*100/N:0}%;background:var(--solid)"></i><i style="width:${N?tr*100/N:0}%;background:var(--silver)"></i></span>`),
+  kpi('Em levantamento',cnt[0],`${pc(cnt[0])}% do backlog`,'',cor(0)),
+  kpi('Em andamento',andamento,`<b>${cnt[1]}</b> escrevendo · <b>${cnt[2]+cnt[3]}</b> prontos`,'',cor(1)),
+  kpi('Concluídos',`${done}<small>/${N}</small>`,`${p}% do backlog entregue`,ring),
+  kpi('Movimentação · 7 dias',mv,back?`<b>${back}</b> retorno(s) de status`:'Sem retornos de status',spark)
+ ].join('');
+ const stages=STATUS.map((s,i)=>`<button type="button" class="stg${fs===s?' on':''}" data-dst="${esc(s)}" style="--sc:${cor(i)};--w:${pc(cnt[i])}%" aria-pressed="${fs===s}" title="${esc(s)}: ${cnt[i]} card(s). Clique para filtrar a lista."><span class="sn"><i></i>${i+1}. ${esc(s)}</span><span class="sv">${cnt[i]}<small>${pc(cnt[i])}%</small></span></button>`).join('');
+ const dist=cnt.map((n,i)=>n?`<i style="width:${n*100/N}%;background:${cor(i)}" title="${esc(STATUS[i])}: ${n}"></i>`:'').join('');
+ const pr=[['Alta','var(--solid)'],['Média','var(--silver)'],['Baixa','var(--line)']].map(([x,c])=>[x,c,base.filter(c2=>c2.prioridade===x).length]);
+ const sb=(arr)=>arr.map(([x,c,n])=>n?`<i style="width:${n*100/Math.max(1,N)}%;background:${c}" title="${x}: ${n}"></i>`:'').join('');
+ const lg=(arr)=>arr.map(([x,c,n])=>`<span><i style="background:${c}"></i>${x} <b style="color:var(--ink)">${n}</b></span>`).join('');
+ const tp=[['BI','var(--solid)',tb],['Relatório','var(--silver)',tr]];
+ const ld=cnt[0]?Math.round(base.filter(c=>c.status===STATUS[0]).reduce((s,c)=>s+(Date.now()-(Date.parse(c.criadoEm)||Date.now()))/day,0)/cnt[0]):0;
+ el.innerHTML=`<div class="kpis">${kp}</div>
+ <div class="dflow"><section class="pipe" aria-label="Fluxo de status"><div class="dph">Fluxo dos cards<small>${fs?`Filtrando por ${esc(fs)} · <a href="#" data-dst="">limpar</a>`:'Clique em uma etapa para filtrar a lista'}</small></div><div class="stages">${stages}</div><div class="dist" aria-hidden="true">${dist}</div></section>
+ <section class="side2"><div class="dmb"><div class="dmh">Prioridade<small>${N} card(s)</small></div><div class="sb">${sb(pr)}</div><div class="lg2">${lg(pr)}</div></div><div class="dmb"><div class="dmh">Tipo<small>${ft?'filtrado':'todos'}</small></div><div class="sb">${sb(tp)}</div><div class="lg2">${lg(tp)}</div></div>${cnt[0]?`<div class="dmb"><div class="dmh">Idade média em levantamento<small>${ld} dia(s)</small></div></div>`:''}</section></div>`;
+ if(!dashAnimDone&&N){el.classList.add('anim');dashAnimDone=true;setTimeout(()=>el.classList.remove('anim'),1400)}
 }
 document.addEventListener('click',e=>{const t=e.target.closest('[data-dst]');if(t){e.preventDefault();const v=t.dataset.dst;$('#fStatus').value=$('#fStatus').value===v?'':v;renderCards();return}
  if(e.target.closest('#dTog')){dashOn=!dashOn;try{localStorage.setItem('rq-dash',dashOn?'1':'0')}catch(_){}renderDash()}});
