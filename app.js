@@ -506,7 +506,7 @@ async function aiGerar(){
  if(aiRunning||!BACKEND_URL)return;const pedido=$('#aiPrompt').value.trim();
  const st=$('#aiStatus');st.classList.remove('err');
  if(pedido.length<8){st.textContent='Descreva o pedido com um pouco mais de detalhe.';st.classList.add('err');$('#aiPrompt').focus();return}
- aiRunning=true;$('#aiBox').classList.add('busy');$('#aiGo').disabled=true;st.textContent='Escrevendo o card com base no SASSEPE… leva uns 10 a 20 segundos.';
+ aiRunning=true;$('#aiBox').classList.add('busy');$('#aiGo').disabled=true;st.textContent='Escrevendo o card com base no SASSEPE… pode levar até 40 segundos.';
  const atual={titulo:d.titulo,como:d.como,quero:d.quero,para:d.para,descricao:d.descricao,filtros:d.filtros,params:d.params,comps:d.comps,colunas:d.colunas,criterios:d.criterios};
  try{
   const idToken=await fb.auth.currentUser.getIdToken();
