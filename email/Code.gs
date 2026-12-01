@@ -136,8 +136,9 @@ function ai_(b, h, callerUid) {
     generationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: schema }
   };
   let r = gemini_(key, payload, false);
+  if (r.code === 503 || r.code === 500) { Utilities.sleep(1500); r = gemini_(key, payload, false); }
   if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, true);
-  if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, false, 'models/gemini-2.5-flash');
+  if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, false, 'models/gemini-flash-latest');
   if (r.code === 429) return { ok: false, erro: 'A IA atingiu o limite gratuito por agora. Tente de novo em alguns minutos.' };
   if (r.code !== 200) {
     let msg = ''; try { msg = JSON.parse(r.text).error.message; } catch (_) {}
@@ -173,7 +174,7 @@ function model_(key, refresh) {
   // Preferência: Flash estável. Nada de preview, lite, áudio, imagem ou modelos experimentais.
   const ver = n => { const m = n.match(/^models\/gemini-(\d+(?:\.\d+)?)-flash$/); return m ? +m[1] : 0; };
   const estaveis = names.filter(n => ver(n) > 0).sort((a, b) => ver(b) - ver(a));
-  const pick = ['models/gemini-flash-latest'].find(n => names.indexOf(n) >= 0) || estaveis[0] || 'models/gemini-2.5-flash';
+  const pick = estaveis[0] || (names.indexOf('models/gemini-flash-latest') >= 0 ? 'models/gemini-flash-latest' : 'models/gemini-3.8-flash');
   p.setProperty('MODEL', pick);
   return pick;
 }
