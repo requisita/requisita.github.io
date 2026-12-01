@@ -136,9 +136,10 @@ function ai_(b, h, callerUid) {
     generationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: schema }
   };
   let r = gemini_(key, payload, false);
-  if (r.code === 404) r = gemini_(key, payload, true);
+  if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, true);
+  if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, false, 'models/gemini-2.5-flash');
   if (r.code === 429) return { ok: false, erro: 'A IA atingiu o limite gratuito por agora. Tente de novo em alguns minutos.' };
-  if (r.code !== 200) return { ok: false, erro: 'A IA não respondeu agora. Tente de novo.' };
+  if (r.code !== 200) { console.log('Gemini ' + r.code + ': ' + String(r.text || '').slice(0, 500)); return { ok: false, erro: 'A IA não respondeu agora (código ' + r.code + '). Tente de novo.' }; }
   const j = JSON.parse(r.text);
   const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
   const txt = t.map(p => p.text || '').join('').trim();
@@ -148,8 +149,8 @@ function ai_(b, h, callerUid) {
   return { ok: true, card: card, modelo: PropertiesService.getScriptProperties().getProperty('MODEL') };
 }
 
-function gemini_(key, payload, refresh) {
-  const model = model_(key, refresh);
+function gemini_(key, payload, refresh, forced) {
+  const model = forced || model_(key, refresh);
   if (!model) return { code: 0 };
   const r = UrlFetchApp.fetch(GAPI + model + ':generateContent', {
     method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
@@ -162,11 +163,13 @@ function model_(key, refresh) {
   if (!refresh && p.getProperty('MODEL')) return p.getProperty('MODEL');
   const r = UrlFetchApp.fetch(GAPI + 'models?pageSize=200', { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) return '';
-  const ms = (JSON.parse(r.getContentText()).models || [])
-    .filter(m => /gemini/.test(m.name) && (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && !/vision|embedding|tts|image|audio|live|thinking/i.test(m.name))
-    .map(m => m.name).sort().reverse();
-  const pick = ms.find(m => /flash/.test(m) && !/lite|preview|exp/.test(m)) || ms.find(m => /flash/.test(m)) || ms[0] || '';
-  if (pick) p.setProperty('MODEL', pick);
+  const names = (JSON.parse(r.getContentText()).models || [])
+    .filter(m => (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0).map(m => m.name);
+  // Preferência: Flash estável. Nada de preview, lite, áudio, imagem ou modelos experimentais.
+  const ver = n => { const m = n.match(/^models\/gemini-(\d+(?:\.\d+)?)-flash$/); return m ? +m[1] : 0; };
+  const estaveis = names.filter(n => ver(n) > 0).sort((a, b) => ver(b) - ver(a));
+  const pick = ['models/gemini-flash-latest'].find(n => names.indexOf(n) >= 0) || estaveis[0] || 'models/gemini-2.5-flash';
+  p.setProperty('MODEL', pick);
   return pick;
 }
 function exemplos_(h, tipo) {
@@ -195,6 +198,16 @@ function val_(f, k) { return (f[k] && f[k].stringValue) || ''; }
 function arr_(f, k) { return ((f[k] && f[k].arrayValue && f[k].arrayValue.values) || []).map(v => v.stringValue || '').filter(String); }
 function esc_(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// Diagnóstico pelo editor: mostra o modelo escolhido e faz uma chamada curta (sem exibir a chave).
+function testarIA() {
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || '';
+  Logger.log('chave: ' + (key ? 'configurada' : 'FALTANDO'));
+  const m = model_(key, true);
+  Logger.log('modelo: ' + m);
+  const r = gemini_(key, { contents: [{ role: 'user', parts: [{ text: 'Responda só: ok' }] }] }, false);
+  Logger.log('resposta: ' + r.code + ' ' + String(r.text || '').slice(0, 300));
+}
 
 // Rode uma vez pelo editor para autorizar o envio de e-mail e o acesso à internet.
 function autorizar() { MailApp.getRemainingDailyQuota(); UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); }
