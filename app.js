@@ -169,7 +169,7 @@ function route(){
  if(k==='novo'){if(d.id){d=blank(d.tipo||'bi');fillForm()}showView('card');openActivity(null);return}
  const c=cards.find(x=>x.key===k||x.id===k);
  if(!c){if(cardsLoaded||local.on){toast('Card não encontrado');history.replaceState(null,'',location.pathname);showView('backlog')}return}
- if(d.id!==c.id){d=clone(c);dirty=false;fillForm()}
+ if(d.id!==c.id){d=clone(c);dirty=false;fillForm()}else{renderTipos();aiShow();renderResp()}
  showView('card');if(openId!==c.id)openActivity(c);
 }
 function syncOpenCard(){if(!d.id||dirty)return;const c=cards.find(x=>x.id===d.id);if(c&&JSON.stringify(body(c))!==JSON.stringify(body(d))){d=clone(c);fillForm()}}
