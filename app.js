@@ -293,7 +293,7 @@ function watchNotif(){
 function renderNotif(){
  const n=notifs.filter(x=>!x.lida).length;$('#bellN').hidden=!n;$('#bellN').textContent=n>9?'9+':n;
  $('#btnBell').setAttribute('aria-label',n?`Notificações, ${n} não lida(s)`:'Notificações');
- $('#nList').innerHTML=notifs.length?notifs.map(x=>`<button type="button" class="nit${x.lida?'':' unread'}" data-nid="${esc(x.id)}"><b>${esc(x.deNome||'Alguém')} marcou você em ${esc(x.cardKey||'um card')}</b><span>${esc(x.cardTitulo||'')}</span><span>“${esc(x.trecho||'')}”</span><time>${esc(rel(x.criadoEm))}</time></button>`).join(''):'<p class="empty">Nenhuma notificação. Quando alguém marcar você com @, aparece aqui.</p>';
+ $('#nList').innerHTML=notifs.length?notifs.map(x=>`<button type="button" class="nit${x.lida?'':' unread'}" data-nid="${esc(x.id)}"><b>${esc(x.deNome||'Alguém')} ${x.tipo==='atribuicao'?'deixou você como responsável por':'marcou você em'} ${esc(x.cardKey||'um card')}</b><span>${esc(x.cardTitulo||'')}</span>${x.trecho?`<span>“${esc(x.trecho)}”</span>`:''}<time>${esc(rel(x.criadoEm))}</time></button>`).join(''):'<p class="empty">Nenhuma notificação. Quando alguém marcar você com @ ou deixar um card com você, aparece aqui.</p>';
 }
 function openNotif(id){const x=notifs.find(n=>n.id===id);if(!x)return;$('#nPanel').hidden=true;if(!x.lida)fb.FS.updateDoc(fb.FS.doc(fb.fs,'users',me,'notificacoes',id),{lida:true}).catch(()=>{});if(x.cardKey)location.hash=x.cardKey}
 function readAll(){notifs.filter(x=>!x.lida).forEach(x=>fb.FS.updateDoc(fb.FS.doc(fb.fs,'users',me,'notificacoes',x.id),{lida:true}).catch(()=>{}))}
@@ -428,17 +428,51 @@ async function copy(text){
 }
 
 function renderResp(){
- const sel=$('#respSel');if(!sel)return;
- const opts=[['','Sem responsável'],...people.map(p=>[p.id,p.nome])];
- if(d.responsavel&&!people.some(p=>p.id===d.responsavel))opts.push([d.responsavel,d.responsavelNome||names[d.responsavel]||'Usuário']);
- sel.innerHTML=opts.map(([v,n])=>`<option value="${esc(v)}"${v===d.responsavel?' selected':''}>${esc(v===me?n+' (você)':n)}</option>`).join('');
- $('#respAv').innerHTML=d.responsavel?avh(d.responsavel,names[d.responsavel]||d.responsavelNome):'<span class="av none" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 19.5a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>';
+ const btn=$('#respBtn');if(!btn)return;
+ const nome=d.responsavel?(names[d.responsavel]||d.responsavelNome||'Usuário'):'';
+ $('#respAv').innerHTML=d.responsavel?avh(d.responsavel,nome):'<span class="av none" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 19.5a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>';
+ const rn=$('#respName');rn.textContent=d.responsavel?(d.responsavel===me?nome+' (você)':nome):'Escolher responsável';rn.classList.toggle('none',!d.responsavel);
+ btn.setAttribute('aria-label','Responsável: '+(nome||'ninguém')+'. Clique para trocar.');
  $('#respMe').hidden=!me||d.responsavel===me;
+ if(!$('#respPop').hidden)renderRespList();
+}
+let rKb=-1;
+function respPeople(){const q=($('#respQ').value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();return people.filter(p=>!q||(p.nome+' '+p.email).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().includes(q))}
+function renderRespList(){
+ const l=respPeople();const ck='<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const items=[...l.map(p=>`<button type="button" role="option" class="ropt" data-rpick="${esc(p.id)}" aria-selected="${p.id===d.responsavel}">${avh(p.id,p.nome)}<span><b>${esc(p.nome)}${p.id===me?' (você)':''}</b><small>${esc(p.email)}</small></span>${ck}</button>`)];
+ if(d.responsavel&&!($('#respQ').value||'').trim())items.push(`<button type="button" role="option" class="ropt" data-rpick="" aria-selected="false"><span class="av none" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 19.5a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span><b>Tirar responsável</b><small>O card fica sem ninguém</small></span>${ck}</button>`);
+ $('#respList').innerHTML=items.length?items.join(''):'<p class="rempty">Ninguém encontrado. Só aparecem pessoas aprovadas no Requisita.</p>';
+ $('#respFoot').textContent=`${people.length} pessoa(s) usam o Requisita. Quem você escolher recebe um aviso${MAIL_URL?' e um e-mail':''}.`;
+ rKb=Math.min(rKb,$('#respList').querySelectorAll('.ropt').length-1);paintKb();
+}
+function paintKb(){const o=[...$('#respList').querySelectorAll('.ropt')];o.forEach((b,i)=>b.classList.toggle('kb',i===rKb));if(o[rKb])o[rKb].scrollIntoView({block:'nearest'})}
+function openRespPop(on){const p=$('#respPop');if(!p)return;p.hidden=!on;$('#respBtn').setAttribute('aria-expanded',on);if(on){$('#respQ').value='';rKb=-1;renderRespList();setTimeout(()=>$('#respQ').focus(),0)}}
+document.addEventListener('click',e=>{
+ if(e.target.closest('#respBtn')){openRespPop($('#respPop').hidden);return}
+ const o=e.target.closest('[data-rpick]');if(o){openRespPop(false);if(o.dataset.rpick!==d.responsavel)setResp(o.dataset.rpick);$('#respBtn').focus();return}
+ if(!e.target.closest('#respPop')&&$('#respPop')&&!$('#respPop').hidden)openRespPop(false);
+});
+document.addEventListener('input',e=>{if(e.target.id==='respQ'){rKb=0;renderRespList()}});
+document.addEventListener('keydown',e=>{
+ if(!$('#respPop')||$('#respPop').hidden)return;const n=$('#respList').querySelectorAll('.ropt').length;
+ if(e.key==='ArrowDown'){e.preventDefault();rKb=Math.min(n-1,rKb+1);paintKb()}
+ else if(e.key==='ArrowUp'){e.preventDefault();rKb=Math.max(0,rKb-1);paintKb()}
+ else if(e.key==='Enter'&&e.target.id==='respQ'){e.preventDefault();const b=$('#respList').querySelectorAll('.ropt')[Math.max(0,rKb)];if(b)b.click()}
+ else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();openRespPop(false);$('#respBtn').focus()}
+},true);
+// Aviso para a pessoa escolhida: sininho do app e, se configurado, e-mail.
+const MAIL_URL='';
+async function avisarResp(uid){
+ if(!fb||!uid||uid===me)return;const card=cards.find(c=>c.id===d.id)||d;const now=new Date().toISOString();
+ fb.FS.addDoc(fb.FS.collection(fb.fs,'users',uid,'notificacoes'),{tipo:'atribuicao',deUid:me,deNome:myName,cardId:d.id,cardKey:card.key||'',cardTitulo:card.titulo||'',trecho:'',criadoEm:now,lida:false}).catch(()=>{});
+ if(!MAIL_URL)return false;
+ try{const idToken=await fb.auth.currentUser.getIdToken();await fetch(MAIL_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({idToken,toUid:uid,cardId:d.id,link:location.origin+location.pathname+'#'+(card.key||'')})});return true}catch(e){return false}
 }
 async function setResp(uid){
  const nome=uid?(people.find(p=>p.id===uid)?.nome||names[uid]||''):'';
  d.responsavel=uid;d.responsavelNome=nome;respManual=true;renderResp();
- if(d.id&&cards.some(c=>c.id===d.id)&&fb){try{await fb.FS.updateDoc(fb.FS.doc(fb.fs,'cards',d.id),{responsavel:uid,responsavelNome:nome,ultimaAtividade:new Date().toISOString()});const c=cards.find(c=>c.id===d.id);if(c){c.responsavel=uid;c.responsavelNome=nome}toast(uid?`${d.key}: responsável agora é ${uid===me?'você':nome}`:`${d.key} ficou sem responsável`)}catch(e){toast('Não foi possível trocar o responsável. Confira as regras do Firestore.')}}
+ if(d.id&&cards.some(c=>c.id===d.id)&&fb){try{await fb.FS.updateDoc(fb.FS.doc(fb.fs,'cards',d.id),{responsavel:uid,responsavelNome:nome,ultimaAtividade:new Date().toISOString()});const c=cards.find(c=>c.id===d.id);if(c){c.responsavel=uid;c.responsavelNome=nome}const mailed=uid&&uid!==me?await avisarResp(uid):false;toast(uid?`${d.key}: responsável agora é ${uid===me?'você':nome}${uid!==me?(mailed?'. Aviso e e-mail enviados.':'. Aviso enviado.'):''}`:`${d.key} ficou sem responsável`)}catch(e){toast('Não foi possível trocar o responsável. Confira as regras do Firestore.')}}
  else{dirty=true;save()}
 }
 async function setFoto(url,silent){
@@ -460,7 +494,6 @@ async function avatarData(file){
  let q=.86,out=c.toDataURL('image/jpeg',q);while(out.length>80000&&q>.4){q-=.12;out=c.toDataURL('image/jpeg',q)}return out.length<=90000?out:null;
 }
 document.addEventListener('change',async e=>{
- if(e.target.id==='respSel'){setResp(e.target.value);return}
  if(e.target.id==='pFile'&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value='';if(!/^image\//.test(f.type)){toast('Escolha uma imagem (JPG, PNG ou WebP)');return}try{const u=await avatarData(f);if(!u){toast('Imagem grande demais. Tente outra.');return}setFoto(u)}catch(_){toast('Não foi possível ler a imagem')}}
 });
 document.addEventListener('click',e=>{if(e.target.id==='respMe'){setResp(me)}if(e.target.id==='pmodal')$('#pmodal').hidden=true});
