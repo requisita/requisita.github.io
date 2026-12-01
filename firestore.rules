@@ -48,6 +48,14 @@ service cloud.firestore {
         && isoDate(request.resource.data.decididoEm);
       allow delete: if isMaster() && userId != uid();
 
+      // Foto de perfil: cada pessoa troca só a própria foto (link https da conta Google ou imagem pequena enviada).
+      allow update: if signedIn() && uid() == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto', 'fotoEm', 'fotoRemovida'])
+        && str(request.resource.data.foto, 90000)
+        && (request.resource.data.foto == '' || request.resource.data.foto.matches('^(https://|data:image/(jpeg|png|webp);base64,).*'))
+        && isoDate(request.resource.data.fotoEm)
+        && request.resource.data.get('fotoRemovida', false) is bool;
+
       // Notificações de menção: um membro cria para outro membro aprovado; só o dono lê, marca como lida ou apaga.
       match /notificacoes/{nid} {
         allow create: if member() && userId != uid()
@@ -75,7 +83,7 @@ service cloud.firestore {
       return ['status', 'historico', 'key', 'tipo', 'titulo', 'prioridade', 'como', 'quero', 'para',
               'descricao', 'criterios', 'filtros', 'params', 'comps', 'colunas', 'integracoes', 'links',
               'integDetalhe', 'autor', 'autorNome', 'criadoEm', 'editadoPor', 'editadoNome', 'editadoEm',
-              'ultimaAtividade', 'nComentarios', 'nAnexos'];
+              'ultimaAtividade', 'nComentarios', 'nAnexos', 'responsavel', 'responsavelNome', 'area'];
     }
     // Confere só os campos em "keys": no create, todos; no update, só os que mudaram.
     function cardFieldsOk(d, keys) {
@@ -104,7 +112,10 @@ service cloud.firestore {
         && opt(keys, 'editadoEm', isoDate(d.get('editadoEm', null)))
         && opt(keys, 'ultimaAtividade', isoDate(d.get('ultimaAtividade', null)))
         && opt(keys, 'nComentarios', d.get('nComentarios', null) is int)
-        && opt(keys, 'nAnexos', d.get('nAnexos', null) is int);
+        && opt(keys, 'nAnexos', d.get('nAnexos', null) is int)
+        && opt(keys, 'responsavel', str(d.get('responsavel', null), 128))
+        && opt(keys, 'responsavelNome', str(d.get('responsavelNome', null), 120))
+        && opt(keys, 'area', d.get('area', null) in ['', 'regulacao', 'contratos', 'faturamento', 'contas_receber']);
     }
     // Campos que não mudam depois de criados (só podem ser preenchidos se o card antigo não tinha).
     function keepsOrFills(k) {

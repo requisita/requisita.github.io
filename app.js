@@ -7,6 +7,8 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const TYPES={bi:'BI',rel:'Relatório'},PLURAL={bi:'BI',rel:'Relatórios'};
+const AREAS={regulacao:'Regulação',contratos:'Contratos',faturamento:'Faturamento',contas_receber:'Contas a Receber'};
+let fa='',respManual=false,googlePhoto='',triedPhoto=false;const fotos={};
 const SVG={hist:'<svg viewBox="0 0 10 10"><path d="M2.5 1.5h5v7L5 6.8 2.5 8.5z" fill="var(--onsolid)"/></svg>',bi:'<svg viewBox="0 0 10 10"><path d="M1.5 8.5V5.5M5 8.5v-7M8.5 8.5V3.5" stroke="#000" stroke-width="1.6"/></svg>',rel:'<svg viewBox="0 0 10 10"><path d="M2 2.5h6M2 5h6M2 7.5h4" stroke="var(--solid)" stroke-width="1.3"/></svg>'};
 const ico=t=>`<span class="ico ${t}" title="${TYPES[t]}">${SVG[t]}</span>`;
 const LISTS={filtros:{t:'Filtros',ph:'Ex.: Período'},params:{t:'Parâmetros exibidos',ph:'Ex.: Total do mês'},comps:{t:'Comparativos',ph:'Ex.: Mês atual x anterior'},colunas:{t:'Colunas',ph:'Ex.: Data'}};
@@ -17,9 +19,9 @@ const BY={bi:['filtros','params','comps'],rel:['filtros','colunas']};
 const STATUS=['Em levantamento de requisitos','Escrevendo','Pronto para desenvolvimento','Pronto para validação','Concluído'];
 const STCOR=['#f5a623','#4c9aff','#8777d9','#00b8d9','#36b37e'];
 const stIdx=s=>Math.max(0,STATUS.indexOf(s));
-const FIELDS=['status','historico','key','tipo','titulo','prioridade','como','quero','para','descricao','criterios','filtros','params','comps','colunas','integracoes','links','integDetalhe','autor','autorNome','criadoEm','editadoPor','editadoNome','editadoEm'];
-const blank=t=>({id:null,status:STATUS[0],historico:[],key:'',tipo:TYPES[t]?t:'bi',titulo:'',prioridade:'Média',como:'',quero:'',para:'',descricao:'',criterios:'',filtros:[],params:[],comps:[],colunas:[],integracoes:[],links:{},integDetalhe:''});
-const norm=(c,id)=>{const o=Object.assign(blank(c.tipo),{});FIELDS.forEach(k=>{if(c[k]!==undefined)o[k]=c[k]});if(!TYPES[o.tipo])o.tipo='bi';['filtros','params','comps','colunas','integracoes'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[];o[k]=k==='params'?o[k].map(x=>({nome:pnome(x),grafico:String(x&&x.grafico||'')})):o[k].map(x=>String(x??''))});['titulo','como','quero','para','descricao','criterios','integDetalhe','prioridade','key'].forEach(k=>o[k]=String(o[k]??''));{const l={};if(o.links&&typeof o.links==='object')Object.keys(o.links).forEach(k=>{l[String(k)]=String(o.links[k]??'')});o.links=l}if(o.status==='Em validação cliente')o.status=STATUS[0];if(!STATUS.includes(o.status))o.status=STATUS[0];o.historico=Array.isArray(o.historico)?o.historico.filter(x=>x&&typeof x==='object').map(x=>({de:String(x.de||''),para:String(x.para||''),motivo:String(x.motivo||''),porUid:String(x.porUid||''),porNome:String(x.porNome||''),em:String(x.em||'')})).slice(-100):[];o.nComentarios=Math.max(0,+c.nComentarios||0);o.nAnexos=Math.max(0,+c.nAnexos||0);o.id=id;return o};
+const FIELDS=['status','historico','key','tipo','titulo','prioridade','como','quero','para','descricao','criterios','filtros','params','comps','colunas','integracoes','links','integDetalhe','autor','autorNome','criadoEm','editadoPor','editadoNome','editadoEm','responsavel','responsavelNome','area'];
+const blank=t=>({id:null,status:STATUS[0],historico:[],key:'',tipo:TYPES[t]?t:'bi',titulo:'',prioridade:'Média',como:'',quero:'',para:'',descricao:'',criterios:'',filtros:[],params:[],comps:[],colunas:[],integracoes:[],links:{},integDetalhe:'',responsavel:'',responsavelNome:'',area:''});
+const norm=(c,id)=>{const o=Object.assign(blank(c.tipo),{});FIELDS.forEach(k=>{if(c[k]!==undefined)o[k]=c[k]});if(!TYPES[o.tipo])o.tipo='bi';['filtros','params','comps','colunas','integracoes'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[];o[k]=k==='params'?o[k].map(x=>({nome:pnome(x),grafico:String(x&&x.grafico||'')})):o[k].map(x=>String(x??''))});['titulo','como','quero','para','descricao','criterios','integDetalhe','prioridade','key'].forEach(k=>o[k]=String(o[k]??''));{const l={};if(o.links&&typeof o.links==='object')Object.keys(o.links).forEach(k=>{l[String(k)]=String(o.links[k]??'')});o.links=l}if(o.status==='Em validação cliente')o.status=STATUS[0];if(!STATUS.includes(o.status))o.status=STATUS[0];o.historico=Array.isArray(o.historico)?o.historico.filter(x=>x&&typeof x==='object').map(x=>({de:String(x.de||''),para:String(x.para||''),motivo:String(x.motivo||''),porUid:String(x.porUid||''),porNome:String(x.porNome||''),em:String(x.em||'')})).slice(-100):[];['responsavel','responsavelNome','area'].forEach(k=>o[k]=String(o[k]??''));if(!AREAS[o.area])o.area='';o.nComentarios=Math.max(0,+c.nComentarios||0);o.nAnexos=Math.max(0,+c.nAnexos||0);o.id=id;return o};
 const okUrl=u=>/^https:\/\/\S+$/i.test(String(u||'').trim());
 const linkOf=(c,t)=>String((c.links||{})[t]||'').trim();
 let cards=[],integ=['Cervello','Jira'],d=norm(store.get(DKEY,{}),store.get(DKEY,{}).id||null),undo=null,tt,ft='',db=null,user=null,me=null,names={};
@@ -102,7 +104,7 @@ function enterApp(u,master,nome){
  const {FS}=fb;me=u.uid;myName=String(nome||u.displayName||u.email||'').slice(0,120);names[me]=myName;
  $('#gate').hidden=true;$('#whoMe').textContent=u.email;$('#whoMe').hidden=false;$('#btnOut').hidden=false;$('#btnUsers').hidden=!master;
  $('#syncLine').textContent='Conectando ao backlog do time…';
- amMaster=master;$('#meAv').textContent=ini(myName);$('#meAv').style.setProperty('--h',hue(me));
+ amMaster=master;googlePhoto=(u.photoURL&&/^https:\/\//.test(u.photoURL))?u.photoURL:'';$('#btnMe').hidden=false;paintMe();
  unsubCards=FS.onSnapshot(FS.collection(fb.fs,'cards'),s=>{
   cards=s.docs.map(x=>norm(x.data()||{},x.id)).sort((a,b)=>num(b.key)-num(a.key));cardsLoaded=true;syncOpenCard();renderCards();meta();route();
   $('#syncLine').textContent='Backlog do time no Firebase. Só usuários aprovados pelo master acessam.';
@@ -110,7 +112,7 @@ function enterApp(u,master,nome){
  watchUsers();watchNotif();
 }
 function watchUsers(){
- const {FS}=fb;unsubUsers=FS.onSnapshot(FS.collection(fb.fs,'users'),s=>{users=s.docs.map(x=>({id:x.id,...x.data()}));users.forEach(x=>{if(x.nome||x.email)names[x.id]=x.nome||x.email});people=users.filter(x=>x.status==='aprovado'||x.papel==='master').map(x=>({id:x.id,nome:String(x.nome||x.email||'').trim()||'Sem nome',email:String(x.email||'')})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));if(amMaster){const p=users.filter(x=>x.status==='pendente').length;$('#btnUsers').textContent=p?`Usuários (${p} aguardando)`:'Usuários';renderUsers()}},()=>{});
+ const {FS}=fb;unsubUsers=FS.onSnapshot(FS.collection(fb.fs,'users'),s=>{users=s.docs.map(x=>({id:x.id,...x.data()}));users.forEach(x=>{if(x.nome||x.email)names[x.id]=x.nome||x.email;fotos[x.id]=typeof x.foto==='string'?x.foto:''});{const mine=users.find(x=>x.id===me);if(mine&&!mine.foto&&!mine.fotoRemovida&&googlePhoto&&!triedPhoto){triedPhoto=true;setFoto(googlePhoto,true)}}paintMe();if($('#vCard')&&!$('#vCard').hidden){renderResp();if(typeof renderComments==='function')try{renderComments()}catch(e){}}if(!$('#vBacklog').hidden)renderCards();people=users.filter(x=>x.status==='aprovado'||x.papel==='master').map(x=>({id:x.id,nome:String(x.nome||x.email||'').trim()||'Sem nome',email:String(x.email||'')})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));if(amMaster){const p=users.filter(x=>x.status==='pendente').length;$('#btnUsers').textContent=p?`Usuários (${p} aguardando)`:'Usuários';renderUsers()}},()=>{});
 }
 function renderUsers(){
  const cnt=s=>users.filter(x=>x.status===s).length;
@@ -144,12 +146,12 @@ async function changeStatus(to,motivo){
  stBusy=true;stMenu(false);
  const ev={de,para,motivo:motivo||'',porUid:me||'',porNome:myName||'',em:new Date().toISOString()};
  const base=cards.find(c=>c.id===d.id)||d;
- const upd=clone(base);upd.status=para;upd.historico=[...(base.historico||[]),ev].slice(-100);
+ const upd=clone(base);upd.status=para;upd.historico=[...(base.historico||[]),ev].slice(-100);upd.responsavel=me||'';upd.responsavelNome=myName||'';
  try{
-  if(fb){await fb.FS.updateDoc(fb.FS.doc(fb.fs,'cards',d.id),{status:para,historico:upd.historico,ultimaAtividade:ev.em});
+  if(fb){await fb.FS.updateDoc(fb.FS.doc(fb.fs,'cards',d.id),{status:para,historico:upd.historico,ultimaAtividade:ev.em,responsavel:me||'',responsavelNome:myName||''});
    fb.FS.addDoc(fb.FS.collection(fb.fs,'cards',d.id,'comentarios'),{tipo:'status',de,para,motivo:ev.motivo,texto:'',autorUid:me,autorNome:myName,criadoEm:ev.em,mencoes:[],anexos:[]}).catch(()=>{})}
   else await persist(upd);
-  d.status=para;d.historico=upd.historico;save();renderStatus();renderCards();
+  d.status=para;d.historico=upd.historico;d.responsavel=me||'';d.responsavelNome=myName||'';respManual=false;save();renderStatus();renderResp();renderCards();
   toast(motivo?`${d.key} voltou para ${para}`:`${d.key} agora está em ${para}`);
  }catch(e){toast('Não foi possível mudar o status. Tente de novo.')}
  stBusy=false;
@@ -175,6 +177,9 @@ window.addEventListener('hashchange',route);
 
 /* ---------- comentários, anexos e menções (Firebase) ---------- */
 const ini=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()||'?';
+function avh(uid,nome,cls=''){const f=fotos[uid];return f?`<span class="av ph ${cls}"><img src="${esc(f)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>`:`<span class="av ${cls}" style="--h:${hue(uid)}">${esc(ini(nome))}</span>`}
+function first(n){return String(n||'').trim().split(/\s+/)[0]||''}
+function paintMe(){const f=fotos[me];const set=el=>{if(!el)return;el.innerHTML=f?`<img src="${esc(f)}" alt="" referrerpolicy="no-referrer">`:esc(ini(myName));el.classList.toggle('ph',!!f);el.style.setProperty('--h',hue(me))};set($('#meAv'));set($('#meNavAv'));set($('#pAv'))}
 const hue=s=>{let x=0;for(const ch of String(s||''))x=(x*31+ch.charCodeAt(0))%360;return x};
 function rel(iso){const t=new Date(iso).getTime();if(!t)return'';const s=(Date.now()-t)/1000;if(s<60)return'agora';if(s<3600)return`há ${Math.floor(s/60)} min`;if(s<86400)return`há ${Math.floor(s/3600)} h`;if(s<86400*7)return`há ${Math.floor(s/86400)} dia(s)`;return new Date(t).toLocaleDateString('pt-BR')}
 const fullDate=iso=>{const t=new Date(iso);return isNaN(t)?'':t.toLocaleString('pt-BR')};
@@ -209,7 +214,7 @@ function attHtml(list){
 function renderComments(){
  if(!openId)return;
  if(!comments.length){$('#cList').innerHTML='<p class="empty">Nenhum comentário ainda. Use a caixa acima para comentar, anexar prints ou marcar alguém.</p>';return}
- $('#cList').innerHTML=comments.map(cm=>cm.tipo==='status'?`<article class="cm sys"><div class="av" style="--h:${hue(cm.autorUid)}">${esc(ini(names[cm.autorUid]||cm.autorNome))}</div><div><div class="ch"><b>${esc(names[cm.autorUid]||cm.autorNome||'Alguém do time')}</b><time title="${esc(fullDate(cm.criadoEm))}">${esc(rel(cm.criadoEm))}</time></div><div class="ct">${stIdx(cm.para)<stIdx(cm.de)?'voltou':'moveu'} o card de <span class="slz" style="--sc:${STCOR[stIdx(cm.de)]}"><i class="dot"></i>${esc(cm.de)}</span> para <span class="slz" style="--sc:${STCOR[stIdx(cm.para)]}"><i class="dot"></i>${esc(cm.para)}</span>${cm.motivo?`<span class="why">Motivo: ${esc(cm.motivo)}</span>`:''}</div></div></article>`:`<article class="cm"><div class="av" style="--h:${hue(cm.autorUid)}">${esc(ini(names[cm.autorUid]||cm.autorNome))}</div><div><div class="ch"><b>${esc(names[cm.autorUid]||cm.autorNome||'Alguém do time')}</b><time datetime="${esc(cm.criadoEm)}" title="${esc(fullDate(cm.criadoEm))}">${esc(rel(cm.criadoEm))}</time>${(cm.autorUid===me||amMaster)?`<button type="button" class="cdel" data-cdel="${esc(cm.id)}">Excluir</button>`:''}</div><div class="ct">${richText(cm)}</div>${attHtml(cm.anexos)}</div></article>`).join('');
+ $('#cList').innerHTML=comments.map(cm=>cm.tipo==='status'?`<article class="cm sys">${avh(cm.autorUid,names[cm.autorUid]||cm.autorNome)}<div><div class="ch"><b>${esc(names[cm.autorUid]||cm.autorNome||'Alguém do time')}</b><time title="${esc(fullDate(cm.criadoEm))}">${esc(rel(cm.criadoEm))}</time></div><div class="ct">${stIdx(cm.para)<stIdx(cm.de)?'voltou':'moveu'} o card de <span class="slz" style="--sc:${STCOR[stIdx(cm.de)]}"><i class="dot"></i>${esc(cm.de)}</span> para <span class="slz" style="--sc:${STCOR[stIdx(cm.para)]}"><i class="dot"></i>${esc(cm.para)}</span>${cm.motivo?`<span class="why">Motivo: ${esc(cm.motivo)}</span>`:''}</div></div></article>`:`<article class="cm">${avh(cm.autorUid,names[cm.autorUid]||cm.autorNome)}<div><div class="ch"><b>${esc(names[cm.autorUid]||cm.autorNome||'Alguém do time')}</b><time datetime="${esc(cm.criadoEm)}" title="${esc(fullDate(cm.criadoEm))}">${esc(rel(cm.criadoEm))}</time>${(cm.autorUid===me||amMaster)?`<button type="button" class="cdel" data-cdel="${esc(cm.id)}">Excluir</button>`:''}</div><div class="ct">${richText(cm)}</div>${attHtml(cm.anexos)}</div></article>`).join('');
 }
 function renderGallery(){
  const l=Object.values(anexos).sort((a,b)=>String(a.criadoEm).localeCompare(String(b.criadoEm)));
@@ -275,7 +280,7 @@ function openMentions(){
  mList=people.filter(p=>!q||(p.nome+' '+p.email).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().includes(q)).slice(0,8);
  if(!mList.length){closeMentions();return}
  mSel=Math.min(mSel,mList.length-1);
- $('#mPop').innerHTML=mList.map((p,i)=>`<button type="button" role="option" data-mpick="${i}" class="${i===mSel?'on':''}" aria-selected="${i===mSel}"><span class="av" style="--h:${hue(p.id)}">${esc(ini(p.nome))}</span><span>${esc(p.nome)}<small>${esc(p.email)}</small></span></button>`).join('');
+ $('#mPop').innerHTML=mList.map((p,i)=>`<button type="button" role="option" data-mpick="${i}" class="${i===mSel?'on':''}" aria-selected="${i===mSel}">${avh(p.id,p.nome)}<span>${esc(p.nome)}<small>${esc(p.email)}</small></span></button>`).join('');
  $('#mPop').hidden=false;
 }
 function closeMentions(){$('#mPop').hidden=true;mList=[];mSel=0}
@@ -384,7 +389,7 @@ document.addEventListener('click',e=>{const v=e.target.closest('.rd');if(!v||e.t
 document.addEventListener('keydown',e=>{const v=e.target.closest&&e.target.closest('.rd');if(v&&(e.key==='Enter'||e.key===' ')){e.preventDefault();rdEdit(v)}
  if(e.key==='Escape'&&e.target.matches&&e.target.matches('textarea.inl[data-f=descricao],textarea.inl[data-f=criterios]'))e.target.blur()});
 document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('textarea.inl[data-f=descricao],textarea.inl[data-f=criterios]'))setTimeout(renderReads,0)});
-function fillForm(){setTimeout(renderStatus,0);document.querySelectorAll('[data-f]').forEach(el=>el.value=d[el.dataset.f]??'');requestAnimationFrame(()=>{growAll();renderReads()});renderTipos();renderExtra();renderLinks();meta();save()}
+function fillForm(){setTimeout(renderStatus,0);document.querySelectorAll('[data-f]').forEach(el=>el.value=d[el.dataset.f]??'');requestAnimationFrame(()=>{growAll();renderReads()});renderTipos();renderExtra();renderLinks();renderResp();meta();save()}
 function renderAll(){fillForm();renderCards()}
 function meta(){
  $('#crumbKey').textContent=d.key||'Novo card';
@@ -421,12 +426,52 @@ async function copy(text){
  try{await navigator.clipboard.writeText(text);toast('Copiado')}
  catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();toast(ok?'Copiado':'Não foi possível copiar')}
 }
+
+function renderResp(){
+ const sel=$('#respSel');if(!sel)return;
+ const opts=[['','Sem responsável'],...people.map(p=>[p.id,p.nome])];
+ if(d.responsavel&&!people.some(p=>p.id===d.responsavel))opts.push([d.responsavel,d.responsavelNome||names[d.responsavel]||'Usuário']);
+ sel.innerHTML=opts.map(([v,n])=>`<option value="${esc(v)}"${v===d.responsavel?' selected':''}>${esc(v===me?n+' (você)':n)}</option>`).join('');
+ $('#respAv').innerHTML=d.responsavel?avh(d.responsavel,names[d.responsavel]||d.responsavelNome):'<span class="av none" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 19.5a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>';
+ $('#respMe').hidden=!me||d.responsavel===me;
+}
+async function setResp(uid){
+ const nome=uid?(people.find(p=>p.id===uid)?.nome||names[uid]||''):'';
+ d.responsavel=uid;d.responsavelNome=nome;respManual=true;renderResp();
+ if(d.id&&cards.some(c=>c.id===d.id)&&fb){try{await fb.FS.updateDoc(fb.FS.doc(fb.fs,'cards',d.id),{responsavel:uid,responsavelNome:nome,ultimaAtividade:new Date().toISOString()});const c=cards.find(c=>c.id===d.id);if(c){c.responsavel=uid;c.responsavelNome=nome}toast(uid?`${d.key}: responsável agora é ${uid===me?'você':nome}`:`${d.key} ficou sem responsável`)}catch(e){toast('Não foi possível trocar o responsável. Confira as regras do Firestore.')}}
+ else{dirty=true;save()}
+}
+async function setFoto(url,silent){
+ if(!fb||!me)return;
+ try{await fb.FS.updateDoc(fb.FS.doc(fb.fs,'users',me),{foto:url||'',fotoEm:new Date().toISOString(),fotoRemovida:!url});fotos[me]=url||'';paintMe();renderProfile();if(!silent)toast(url?'Foto atualizada':'Foto removida')}
+ catch(e){if(!silent)toast('Não foi possível salvar a foto. Confira as regras do Firestore.')}
+}
+function renderProfile(){
+ if(!$('#pmodal')||$('#pmodal').hidden)return;
+ $('#pName').textContent=myName||'Sem nome';$('#pMail').textContent=$('#whoMe').textContent||'';
+ const f=fotos[me]||'';$('#pSrc').textContent=!f?'Sem foto: mostrando suas iniciais.':f===googlePhoto?'Foto da sua conta Google.':'Foto enviada por você.';
+ $('#pGoogle').hidden=!googlePhoto||f===googlePhoto;$('#pRemove').hidden=!f;paintMe();
+}
+function openProfile(){$('#pmodal').hidden=false;renderProfile();setTimeout(()=>$('#pClose').focus(),0)}
+async function avatarData(file){
+ const url=await readURL(file);const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+ const S=192,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');const m=Math.min(img.width,img.height);
+ x.fillStyle='#fff';x.fillRect(0,0,S,S);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,S,S);
+ let q=.86,out=c.toDataURL('image/jpeg',q);while(out.length>80000&&q>.4){q-=.12;out=c.toDataURL('image/jpeg',q)}return out.length<=90000?out:null;
+}
+document.addEventListener('change',async e=>{
+ if(e.target.id==='respSel'){setResp(e.target.value);return}
+ if(e.target.id==='pFile'&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value='';if(!/^image\//.test(f.type)){toast('Escolha uma imagem (JPG, PNG ou WebP)');return}try{const u=await avatarData(f);if(!u){toast('Imagem grande demais. Tente outra.');return}setFoto(u)}catch(_){toast('Não foi possível ler a imagem')}}
+});
+document.addEventListener('click',e=>{if(e.target.id==='respMe'){setResp(me)}if(e.target.id==='pmodal')$('#pmodal').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#pmodal')&&!$('#pmodal').hidden)$('#pmodal').hidden=true});
 function renderCards(){
  const cnt=t=>cards.filter(c=>!t||c.tipo===t).length;
- $('#ftabs').innerHTML=[['','Todos'],['bi',PLURAL.bi],['rel',PLURAL.rel]].map(([t,n])=>`<button type="button" data-ft="${t}" class="${ft===t?'on':''}" role="tab" aria-selected="${ft===t}">${n}<small>${cnt(t)}</small></button>`).join('');
+ const cntA=k=>cards.filter(c=>(!ft||c.tipo===ft)&&c.area===k).length;
+ $('#ftabs').innerHTML=[['','Todos'],['bi',PLURAL.bi],['rel',PLURAL.rel]].map(([t,n])=>`<button type="button" data-ft="${t}" class="${(t===''?(ft===''&&!fa):ft===t)?'on':''}" role="tab" aria-selected="${ft===t}">${n}<small>${t===''?cards.length:cnt(t)}</small></button>`).join('')+'<span class="tsep" aria-hidden="true"></span>'+Object.entries(AREAS).map(([k,n])=>`<button type="button" data-fa="${k}" class="area${fa===k?' on':''}" aria-pressed="${fa===k}" title="Mostrar só os cards de ${n}">${n}<small>${cntA(k)}</small></button>`).join('');
  const q=$('#busca').value.trim().toLowerCase();
- const fs=$('#fStatus').value;const list=cards.filter(c=>(!ft||c.tipo===ft)&&(!fs||c.status===fs)&&(!q||[c.key,c.titulo,c.quero].join(' ').toLowerCase().includes(q)));
- $('#cards').innerHTML=list.length?list.map(c=>`<div class="li${c.id===d.id?' cur':''}">${ico(c.tipo)}<span class="k">${esc(c.key)}</span><span class="t" data-edit="${esc(c.id)}" tabindex="0" role="button">${esc(c.titulo||'Sem título')}</span><span class="tg tags">${LINKNAMES.filter(t=>okUrl(linkOf(c,t))).map(t=>{const u=linkOf(c,t);return okUrl(u)?`<a class="tag tl" href="${esc(u)}" target="_blank" rel="noopener" title="Abrir ${esc(t)}">${esc(t)} ↗</a>`:`<span class="tag" style="padding-right:6px">${esc(t)}</span>`}).join('')}</span><span class="st"><span class="slz" style="--sc:${STCOR[stIdx(c.status)]}"><i class="dot"></i>${esc(c.status)}</span></span><span class="who">${esc(c.editadoPor?who(c.editadoPor,c.editadoNome):who(c.autor,c.autorNome))}</span><span class="cc" title="${c.nComentarios} comentário(s), ${c.nAnexos} anexo(s)">${c.nComentarios?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>${c.nComentarios}`:''}</span><span class="p">${esc(c.prioridade)}</span><span class="a"><button type="button" data-copy="${esc(c.id)}">Copiar</button>${canDel(c)?`<button type="button" data-rm="${esc(c.id)}">Excluir</button>`:''}</span></div>`).join('')
+ const fs=$('#fStatus').value;const list=cards.filter(c=>(!ft||c.tipo===ft)&&(!fa||c.area===fa)&&(!fs||c.status===fs)&&(!q||[c.key,c.titulo,c.quero].join(' ').toLowerCase().includes(q)));
+ $('#cards').innerHTML=list.length?list.map(c=>`<div class="li${c.id===d.id?' cur':''}">${ico(c.tipo)}<span class="k">${esc(c.key)}</span><span class="t" data-edit="${esc(c.id)}" tabindex="0" role="button">${esc(c.titulo||'Sem título')}</span><span class="tg tags">${c.area?`<span class="achip">${esc(AREAS[c.area])}</span>`:''}${LINKNAMES.filter(t=>okUrl(linkOf(c,t))).map(t=>{const u=linkOf(c,t);return okUrl(u)?`<a class="tag tl" href="${esc(u)}" target="_blank" rel="noopener" title="Abrir ${esc(t)}">${esc(t)} ↗</a>`:`<span class="tag" style="padding-right:6px">${esc(t)}</span>`}).join('')}</span><span class="st"><span class="slz" style="--sc:${STCOR[stIdx(c.status)]}"><i class="dot"></i>${esc(c.status)}</span></span><span class="who" title="${c.responsavel?'Responsável: '+esc(names[c.responsavel]||c.responsavelNome):'Sem responsável'}">${c.responsavel?avh(c.responsavel,names[c.responsavel]||c.responsavelNome,'xs')+`<span>${esc(c.responsavel===me?'Você':first(names[c.responsavel]||c.responsavelNome))}</span>`:'<span class="nores">Sem responsável</span>'}</span><span class="cc" title="${c.nComentarios} comentário(s), ${c.nAnexos} anexo(s)">${c.nComentarios?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>${c.nComentarios}`:''}</span><span class="p">${esc(c.prioridade)}</span><span class="a"><button type="button" data-copy="${esc(c.id)}">Copiar</button>${canDel(c)?`<button type="button" data-rm="${esc(c.id)}">Excluir</button>`:''}</span></div>`).join('')
   :`<p class="empty">${cards.length?'Nenhum card neste filtro.':'O backlog está vazio. Clique em Criar card para começar.'}</p>`;
  renderDash();
 }
@@ -435,7 +480,7 @@ let dashOn=true;try{dashOn=localStorage.getItem('rq-dash')!=='0'}catch(e){}
 let dashAnimDone=false;
 function renderDash(){
  const el=$('#dash');el.hidden=!dashOn;$('#dTog').setAttribute('aria-expanded',dashOn);$('#dTog span').textContent=dashOn?'Ocultar gráficos':'Mostrar gráficos';if(!dashOn)return;
- const base=cards.filter(c=>!ft||c.tipo===ft),N=base.length,fs=$('#fStatus').value;
+ const base=cards.filter(c=>(!ft||c.tipo===ft)&&(!fa||c.area===fa)),N=base.length,fs=$('#fStatus').value;
  const pc=n=>N?Math.round(n*100/N):0,cor=i=>STCOR[i];
  const by=STATUS.map(s=>base.filter(c=>c.status===s)),cnt=by.map(a=>a.length);
  const andamento=cnt[1]+cnt[2]+cnt[3],done=cnt[4],p=pc(done);
@@ -452,7 +497,7 @@ function renderDash(){
  const ring=`<svg class="ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="${R}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="19" cy="19" r="${R}" fill="none" stroke="${cor(4)}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(p/100*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 19 19)"/></svg>`;
  const kpi=(l,n,s,extra='',dot='')=>`<div class="kpi"><span class="kl">${dot?`<i class="kdot" style="background:${dot}"></i>`:''}${l}</span><span class="kn">${n}</span>${extra}<span class="ks">${s}</span></div>`;
  const kp=[
-  kpi(ft?esc(PLURAL[ft]):'Cards no backlog',N,`<b>${tb}</b> BI · <b>${tr}</b> Relatório`,`<span class="split" style="grid-column:2;grid-row:2;width:64px;align-self:center"><i style="width:${N?tb*100/N:0}%;background:var(--solid)"></i><i style="width:${N?tr*100/N:0}%;background:var(--silver)"></i></span>`),
+  kpi([ft?PLURAL[ft]:'',fa?AREAS[fa]:''].filter(Boolean).join(' · ')||'Cards no backlog',N,`<b>${tb}</b> BI · <b>${tr}</b> Relatório`,`<span class="split" style="grid-column:2;grid-row:2;width:64px;align-self:center"><i style="width:${N?tb*100/N:0}%;background:var(--solid)"></i><i style="width:${N?tr*100/N:0}%;background:var(--silver)"></i></span>`),
   kpi('Em levantamento',cnt[0],`${pc(cnt[0])}% do backlog`,'',cor(0)),
   kpi('Em andamento',andamento,`<b>${cnt[1]}</b> escrevendo · <b>${cnt[2]+cnt[3]}</b> prontos`,'',cor(1)),
   kpi('Concluídos',`${done}<small>/${N}</small>`,`${p}% do backlog entregue`,ring),
@@ -476,7 +521,7 @@ function edit(id){const c=cards.find(c=>c.id==id);if(!c)return;if(location.hash=
 let saving=false;
 async function salvar(){
  if(saving)return;if(!d.titulo.trim()){toast('Escreva o resumo antes de salvar');$('#f-titulo').focus();return}
- saving=true;const now=new Date().toISOString();
+ saving=true;const now=new Date().toISOString();if(!d.responsavel&&me){d.responsavel=me;d.responsavelNome=myName||''}
  if(!d.id){d.id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);d.key='ECO-'+(Math.max(0,...cards.map(c=>num(c.key)))+1);d.autor=me||'';d.autorNome=myName||'';d.criadoEm=now}
  else{d.editadoPor=me||'';d.editadoNome=myName||'';d.editadoEm=now}
  const wasNew=!cards.some(c=>c.id===d.id);if(wasNew)history.replaceState(null,'','#'+d.key);try{await persist(d);dirty=false;save();meta();renderCards();toast(`${d.key} salvo`);if(wasNew){renderTipos();openActivity(d);$('#crumbKey').textContent=d.key;document.title=d.key+' · Requisita.ai'}}
@@ -592,7 +637,12 @@ document.addEventListener('click',async e=>{
  const bk=e.target.closest('#toBacklog');if(bk){e.preventDefault();history.pushState(null,'',location.pathname);route();return}
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.type){if(d.id&&cards.some(c=>c.id===d.id))return;d.tipo=b.dataset.type;renderTipos();renderExtra();save()}
- else if(b.dataset.ft!==undefined){ft=b.dataset.ft;renderCards()}
+ else if(b.dataset.ft!==undefined){ft=b.dataset.ft;if(ft==='')fa='';renderCards()}
+ else if(b.dataset.fa!==undefined){fa=fa===b.dataset.fa?'':b.dataset.fa;renderCards()}
+ else if(b.id==='btnMe'){openProfile()}
+ else if(b.id==='pClose'){$('#pmodal').hidden=true}
+ else if(b.id==='pGoogle'){setFoto(googlePhoto)}
+ else if(b.id==='pRemove'){setFoto('')}
  else if(b.dataset.add)addItem(b.dataset.add);
  else if(b.dataset.del){d[b.dataset.del].splice(+b.dataset.i,1);renderExtra();save()}
  else if(b.id==='salvar')salvar();
