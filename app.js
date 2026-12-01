@@ -462,7 +462,7 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();openRespPop(false);$('#respBtn').focus()}
 },true);
 // Aviso para a pessoa escolhida: sininho do app e, se configurado, e-mail.
-const BACKEND_URL='',MAIL_URL=BACKEND_URL;
+const BACKEND_URL='https://script.google.com/macros/s/AKfycbyW2wAOf28Jt-AyUy5hSL9HpF112FGZDcNJV2VTf3WTPzQgJ7V1Bsi7hNJh1sYlQaBV/exec',MAIL_URL=BACKEND_URL;
 async function avisarResp(uid){
  if(!fb||!uid||uid===me)return;const card=cards.find(c=>c.id===d.id)||d;const now=new Date().toISOString();
  fb.FS.addDoc(fb.FS.collection(fb.fs,'users',uid,'notificacoes'),{tipo:'atribuicao',deUid:me,deNome:myName,cardId:d.id,cardKey:card.key||'',cardTitulo:card.titulo||'',trecho:'',criadoEm:now,lida:false}).catch(()=>{});
