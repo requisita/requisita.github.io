@@ -389,7 +389,7 @@ document.addEventListener('click',e=>{const v=e.target.closest('.rd');if(!v||e.t
 document.addEventListener('keydown',e=>{const v=e.target.closest&&e.target.closest('.rd');if(v&&(e.key==='Enter'||e.key===' ')){e.preventDefault();rdEdit(v)}
  if(e.key==='Escape'&&e.target.matches&&e.target.matches('textarea.inl[data-f=descricao],textarea.inl[data-f=criterios]'))e.target.blur()});
 document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('textarea.inl[data-f=descricao],textarea.inl[data-f=criterios]'))setTimeout(renderReads,0)});
-function fillForm(){setTimeout(renderStatus,0);document.querySelectorAll('[data-f]').forEach(el=>el.value=d[el.dataset.f]??'');requestAnimationFrame(()=>{growAll();renderReads()});renderTipos();renderExtra();renderLinks();renderResp();meta();save()}
+function fillForm(){setTimeout(renderStatus,0);document.querySelectorAll('[data-f]').forEach(el=>el.value=d[el.dataset.f]??'');requestAnimationFrame(()=>{growAll();renderReads()});renderTipos();renderExtra();renderLinks();renderResp();aiShow();meta();save()}
 function renderAll(){fillForm();renderCards()}
 function meta(){
  $('#crumbKey').textContent=d.key||'Novo card';
@@ -462,12 +462,12 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();openRespPop(false);$('#respBtn').focus()}
 },true);
 // Aviso para a pessoa escolhida: sininho do app e, se configurado, e-mail.
-const MAIL_URL='';
+const BACKEND_URL='',MAIL_URL=BACKEND_URL;
 async function avisarResp(uid){
  if(!fb||!uid||uid===me)return;const card=cards.find(c=>c.id===d.id)||d;const now=new Date().toISOString();
  fb.FS.addDoc(fb.FS.collection(fb.fs,'users',uid,'notificacoes'),{tipo:'atribuicao',deUid:me,deNome:myName,cardId:d.id,cardKey:card.key||'',cardTitulo:card.titulo||'',trecho:'',criadoEm:now,lida:false}).catch(()=>{});
  if(!MAIL_URL)return false;
- try{const idToken=await fb.auth.currentUser.getIdToken();await fetch(MAIL_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({idToken,toUid:uid,cardId:d.id,link:location.origin+location.pathname+'#'+(card.key||'')})});return true}catch(e){return false}
+ try{const idToken=await fb.auth.currentUser.getIdToken();const r=await fetch(MAIL_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'mail',idToken,toUid:uid,cardId:d.id})});const j=await r.json().catch(()=>({}));return !!j.ok}catch(e){return false}
 }
 async function setResp(uid){
  const nome=uid?(people.find(p=>p.id===uid)?.nome||names[uid]||''):'';
@@ -498,6 +498,37 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('click',e=>{if(e.target.id==='respMe'){setResp(me)}if(e.target.id==='pmodal')$('#pmodal').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#pmodal')&&!$('#pmodal').hidden)$('#pmodal').hidden=true});
+
+/* ---------- Escrever com IA (backend do time no Apps Script) ---------- */
+let aiRunning=false;
+function aiShow(){const b=$('#aiBox');if(!b)return;b.hidden=!BACKEND_URL;const isNew=!(d.id&&cards.some(c=>c.id===d.id));if(isNew&&!d.titulo.trim())b.open=true;else if(!aiRunning)b.open=false;$('#aiGo').textContent=isNew?'Gerar card':'Reescrever card'}
+async function aiGerar(){
+ if(aiRunning||!BACKEND_URL)return;const pedido=$('#aiPrompt').value.trim();
+ const st=$('#aiStatus');st.classList.remove('err');
+ if(pedido.length<8){st.textContent='Descreva o pedido com um pouco mais de detalhe.';st.classList.add('err');$('#aiPrompt').focus();return}
+ aiRunning=true;$('#aiBox').classList.add('busy');$('#aiGo').disabled=true;st.textContent='Escrevendo o card com base no SASSEPE… leva uns 10 a 20 segundos.';
+ const atual={titulo:d.titulo,como:d.como,quero:d.quero,para:d.para,descricao:d.descricao,filtros:d.filtros,params:d.params,comps:d.comps,colunas:d.colunas,criterios:d.criterios};
+ try{
+  const idToken=await fb.auth.currentUser.getIdToken();
+  const r=await fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'ai',idToken,pedido,tipo:d.tipo,atual})});
+  const j=await r.json();
+  if(!j.ok)throw{msg:j.erro};
+  const c=j.card||{},S=v=>typeof v==='string'?v.trim():'',A=v=>Array.isArray(v)?v.map(x=>S(typeof x==='string'?x:'')).filter(Boolean):[];
+  const prev=clone(d);
+  ['titulo','como','quero','para','descricao'].forEach(k=>{const v=S(c[k]);if(v)d[k]=v});
+  if(A(c.filtros).length)d.filtros=A(c.filtros);
+  if(d.tipo==='bi'){const p=Array.isArray(c.params)?c.params.filter(p=>p&&S(p.nome)).map(p=>({nome:S(p.nome),grafico:GRAF.includes(S(p.grafico))?S(p.grafico):''})):[];if(p.length)d.params=p;if(A(c.comps).length)d.comps=A(c.comps)}
+  else if(A(c.colunas).length)d.colunas=A(c.colunas);
+  if(A(c.criterios).length)d.criterios=A(c.criterios).join('\n');
+  if(!d.area&&AREAS[S(c.area)])d.area=S(c.area);
+  dirty=true;fillForm();save();
+  st.textContent='Pronto. Revise o card e clique em Salvar.';
+  toast('Card escrito pela IA. Revise e salve.',()=>{d=prev;fillForm();save()});
+ }catch(e){st.textContent=(e&&e.msg)||'Não foi possível falar com a IA agora. Tente de novo.';st.classList.add('err')}
+ finally{aiRunning=false;$('#aiBox').classList.remove('busy');$('#aiGo').disabled=false}
+}
+document.addEventListener('click',e=>{if(e.target.id==='aiGo')aiGerar()});
+document.addEventListener('keydown',e=>{if(e.target.id==='aiPrompt'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiGerar()}});
 function renderCards(){
  const cnt=t=>cards.filter(c=>!t||c.tipo===t).length;
  const cntA=k=>cards.filter(c=>(!ft||c.tipo===ft)&&c.area===k).length;

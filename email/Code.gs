@@ -1,76 +1,200 @@
 /**
- * Requisita.ai: envio de e-mail quando alguém vira responsável por um card.
+ * Requisita.ai: backend gratuito no Google Apps Script.
+ *  - action "mail": e-mail para quem virou responsável por um card.
+ *  - action "ai":   escreve um card a partir de um pedido em texto (Gemini).
  *
- * Roda no Google Apps Script da conta do master (gratuito, até 100 e-mails por dia).
  * Implantar como "App da Web": Executar como "Eu", Quem pode acessar "Qualquer pessoa".
+ * Propriedade do script GEMINI_KEY: chave da API do Gemini (Google AI Studio). Ela nunca vai para o navegador.
+ * O arquivo Contexto.gs (mapa do SASSEPE) fica só aqui, não no GitHub.
  *
- * Segurança: o app manda só o token de login do Firebase de quem fez a troca.
- * O script lê o Firestore COM esse token (as regras só deixam membros aprovados lerem),
- * confere que o card está mesmo com a pessoa escolhida e pega o e-mail dela no cadastro.
- * Ninguém consegue usar este endereço para mandar e-mail a quem não é do time.
+ * Segurança: o app manda o token de login do Firebase de quem pediu. O script lê o Firestore COM esse
+ * token (as regras só deixam membros aprovados lerem). Quem não é do time não consegue usar nada daqui.
  */
 const PROJECT = 'requisita';
 const BASE = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/';
 const APP = 'https://requisita.github.io/';
+const GAPI = 'https://generativelanguage.googleapis.com/v1beta/';
+const GRAF = ['Cartão (número)', 'Barras', 'Colunas', 'Linhas', 'Área', 'Pizza', 'Rosca', 'Barras + linha', 'Tabela', 'Mapa de calor', 'Velocímetro', 'Funil', 'Mapa geográfico'];
+const AREAS = ['', 'regulacao', 'contratos', 'faturamento', 'contas_receber'];
 
 function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents);
-    if (!b.idToken || !b.toUid || !b.cardId) return out('dados incompletos');
+    if (!b.idToken) return json_({ ok: false, erro: 'sem login' });
     const h = { headers: { Authorization: 'Bearer ' + b.idToken }, muteHttpExceptions: true };
-
-    const to = get_(BASE + 'users/' + encodeURIComponent(b.toUid), h);
-    if (!to) return out('sem acesso');
-    const email = val_(to, 'email'), status = val_(to, 'status'), papel = val_(to, 'papel');
-    if (!email || (status !== 'aprovado' && papel !== 'master')) return out('destinatário não é do time');
-
-    const card = get_(BASE + 'cards/' + encodeURIComponent(b.cardId), h);
-    if (!card) return out('card não encontrado');
-    if (val_(card, 'responsavel') !== b.toUid) return out('card não está com essa pessoa');
-
-    // Quem fez a troca: o id vem do próprio token (já validado pelo Firestore acima).
-    const callerUid = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b.idToken.split('.')[1] + '==')).getDataAsString()).user_id;
-    if (callerUid === b.toUid) return out('mesma pessoa');
+    const callerUid = uidFromToken_(b.idToken);
     const caller = get_(BASE + 'users/' + encodeURIComponent(callerUid), h);
-    const quem = (caller && (val_(caller, 'nome') || val_(caller, 'email'))) || 'Alguém do time';
-
-    // Evita repetir o mesmo e-mail se a troca for feita várias vezes em seguida.
-    const cache = CacheService.getScriptCache(), ck = 'm:' + b.cardId + ':' + b.toUid;
-    if (cache.get(ck)) return out('já enviado');
-    cache.put(ck, '1', 600);
-
-    const key = val_(card, 'key'), titulo = val_(card, 'titulo'), st = val_(card, 'status');
-    const nome = val_(to, 'nome') || email;
-    const link = APP + '#' + encodeURIComponent(key);
-    const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    MailApp.sendEmail({
-      to: email,
-      name: 'Requisita.ai',
-      subject: '[Requisita.ai] ' + key + ' agora está com você',
-      body: 'Olá, ' + nome + '.\n\n' + quem + ' deixou você como responsável pelo card ' + key + ': ' + titulo +
-        '\nStatus: ' + st + '\n\nAbrir o card: ' + link + '\n\nRequisita.ai · Eco-Maida',
-      htmlBody:
-        '<div style="font-family:Inter,Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111;max-width:560px">' +
-        '<p>Olá, ' + esc(nome) + '.</p>' +
-        '<p><b>' + esc(quem) + '</b> deixou você como responsável por um card no Requisita.ai.</p>' +
-        '<div style="border:1px solid #ddd;border-left:3px solid #111;border-radius:8px;padding:12px 14px;margin:14px 0">' +
-        '<div style="font-size:12px;color:#666">' + esc(key) + ' · ' + esc(st) + '</div>' +
-        '<div style="font-size:16px;font-weight:600;margin-top:2px">' + esc(titulo) + '</div></div>' +
-        '<p><a href="' + esc(link) + '" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px">Abrir o card</a></p>' +
-        '<p style="font-size:12px;color:#888">Requisita.ai · Eco-Maida. Você recebeu este aviso porque foi escolhido como responsável.</p></div>'
-    });
-    return out('ok');
+    if (!caller || (val_(caller, 'status') !== 'aprovado' && val_(caller, 'papel') !== 'master')) return json_({ ok: false, erro: 'Seu acesso ao Requisita não foi confirmado.' });
+    if (b.action === 'ai') return json_(ai_(b, h, callerUid));
+    return json_(mail_(b, h, callerUid, caller));
   } catch (err) {
-    return out('erro');
+    return json_({ ok: false, erro: 'Falha no servidor do Requisita.' });
   }
 }
 
+/* ---------------- e-mail ---------------- */
+function mail_(b, h, callerUid, caller) {
+  if (!b.toUid || !b.cardId || b.toUid === callerUid) return { ok: false, erro: 'dados incompletos' };
+  const to = get_(BASE + 'users/' + encodeURIComponent(b.toUid), h);
+  if (!to) return { ok: false, erro: 'sem acesso' };
+  const email = val_(to, 'email'), status = val_(to, 'status'), papel = val_(to, 'papel');
+  if (!email || (status !== 'aprovado' && papel !== 'master')) return { ok: false, erro: 'destinatário não é do time' };
+  const card = get_(BASE + 'cards/' + encodeURIComponent(b.cardId), h);
+  if (!card) return { ok: false, erro: 'card não encontrado' };
+  if (val_(card, 'responsavel') !== b.toUid) return { ok: false, erro: 'card não está com essa pessoa' };
+  const cache = CacheService.getScriptCache(), ck = 'm:' + b.cardId + ':' + b.toUid;
+  if (cache.get(ck)) return { ok: true, repetido: true };
+  cache.put(ck, '1', 600);
+  const quem = val_(caller, 'nome') || val_(caller, 'email') || 'Alguém do time';
+  const key = val_(card, 'key'), titulo = val_(card, 'titulo'), st = val_(card, 'status');
+  const nome = val_(to, 'nome') || email, link = APP + '#' + encodeURIComponent(key);
+  MailApp.sendEmail({
+    to: email, name: 'Requisita.ai',
+    subject: '[Requisita.ai] ' + key + ' agora está com você',
+    body: 'Olá, ' + nome + '.\n\n' + quem + ' deixou você como responsável pelo card ' + key + ': ' + titulo +
+      '\nStatus: ' + st + '\n\nAbrir o card: ' + link + '\n\nRequisita.ai · Eco-Maida',
+    htmlBody:
+      '<div style="font-family:Inter,Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111;max-width:560px">' +
+      '<p>Olá, ' + esc_(nome) + '.</p><p><b>' + esc_(quem) + '</b> deixou você como responsável por um card no Requisita.ai.</p>' +
+      '<div style="border:1px solid #ddd;border-left:3px solid #111;border-radius:8px;padding:12px 14px;margin:14px 0">' +
+      '<div style="font-size:12px;color:#666">' + esc_(key) + ' · ' + esc_(st) + '</div>' +
+      '<div style="font-size:16px;font-weight:600;margin-top:2px">' + esc_(titulo) + '</div></div>' +
+      '<p><a href="' + esc_(link) + '" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px">Abrir o card</a></p>' +
+      '<p style="font-size:12px;color:#888">Requisita.ai · Eco-Maida. Você recebeu este aviso porque foi escolhido como responsável.</p></div>'
+  });
+  return { ok: true };
+}
+
+/* ---------------- IA: escrever card ---------------- */
+function ai_(b, h, callerUid) {
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  if (!key) return { ok: false, erro: 'A IA ainda não foi configurada.' };
+  const pedido = String(b.pedido || '').trim().slice(0, 4000);
+  if (pedido.length < 8) return { ok: false, erro: 'Descreva o pedido com um pouco mais de detalhe.' };
+  const tipo = b.tipo === 'rel' ? 'rel' : 'bi';
+  // Limite: 40 pedidos por hora por pessoa.
+  const cache = CacheService.getScriptCache(), rk = 'ai:' + callerUid, n = +(cache.get(rk) || 0);
+  if (n >= 40) return { ok: false, erro: 'Muitos pedidos seguidos. Espere alguns minutos.' };
+  cache.put(rk, String(n + 1), 3600);
+
+  const exemplos = exemplos_(h, tipo);
+  const atual = b.atual && typeof b.atual === 'object' ? JSON.stringify(b.atual).slice(0, 6000) : '';
+  const sys = [
+    'Você é analista de requisitos sênior do time de BI e relatórios da Maida Health.',
+    'Escreve cards de requisitos (histórias de usuário) para o sistema Eco-Maida, usado pelo cliente SASSEPE, plano de saúde dos servidores públicos de Pernambuco. As regras são de plano de saúde e hospitalares.',
+    'Use SEMPRE os nomes exatos de módulos, telas, filtros, status, áreas, filas e relatórios que aparecem no CONTEXTO DO SASSEPE. Não invente tabelas, campos de banco ou telas que não estejam no contexto; quando algo não existir, diga isso em "O que falta".',
+    'Antes de propor algo, veja no contexto se já existe painel ou relatório parecido (principalmente no Analytics e nas exportações do Faturamento) e cite isso em "No SASSEPE hoje".',
+    'Escreva em português do Brasil, frases curtas, sem jargão de TI desnecessário.',
+    '',
+    'CONTEXTO DO SASSEPE:', CONTEXTO
+  ].join('\n');
+  const formato = [
+    'Tipo do card: ' + (tipo === 'bi' ? 'BI (painel com filtros, parâmetros exibidos com tipo de gráfico e comparativos)' : 'Relatório (filtros e colunas)') + '.',
+    'Campos:',
+    '- titulo: curto, sem ponto final.',
+    '- como: só o perfil de quem usa (ex.: "coordenador da central de autorizações").',
+    '- quero: começa com verbo no infinitivo. para: o ganho para o negócio.',
+    '- descricao: texto com estas linhas e blocos, nesta ordem, cada bloco separado por uma linha em branco:',
+    '  "Origem: <de onde veio o pedido, ou \'pedido do cliente\'>"',
+    '  "Objetivo final: <o que a pessoa decide ou resolve com isso>"',
+    '  "Quem usa e quando: <perfil e frequência>"',
+    '  "Como deve funcionar (' + (tipo === 'bi' ? 'BI' : 'Relatório') + '):" seguido de linhas "- ..."',
+    '  "Regras de negócio:" seguido de linhas "- ..."',
+    '  "No SASSEPE hoje:" seguido de linhas "- Módulo > Tela ..." com o que já existe',
+    '  "O que falta:" seguido de linhas "- ..."',
+    '- filtros: nomes de filtro como aparecem no sistema.',
+    tipo === 'bi'
+      ? '- params: o que o painel mostra, cada um com grafico exatamente igual a um destes: ' + GRAF.join(', ') + '.\n- comps: comparativos no formato "X atual x Y" (ex.: "Mês atual x mês anterior").'
+      : '- colunas: na ordem em que aparecem no relatório.',
+    '- criterios: de 3 a 8 critérios de aceite, cada um uma frase testável.',
+    '- area: uma de regulacao, contratos, faturamento, contas_receber, ou vazio se não se encaixar.'
+  ].join('\n');
+  const user = [
+    formato,
+    exemplos ? '\nCARDS DO TIME PARA SEGUIR O ESTILO (não copie o conteúdo):\n' + exemplos : '',
+    atual ? '\nCARD ATUAL (aproveite o que já estiver preenchido): ' + atual : '',
+    '\nPEDIDO: ' + pedido
+  ].join('\n');
+
+  const schema = {
+    type: 'OBJECT',
+    properties: {
+      titulo: { type: 'STRING' }, como: { type: 'STRING' }, quero: { type: 'STRING' }, para: { type: 'STRING' },
+      descricao: { type: 'STRING' },
+      filtros: { type: 'ARRAY', items: { type: 'STRING' } },
+      params: { type: 'ARRAY', items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, grafico: { type: 'STRING', enum: GRAF } }, required: ['nome', 'grafico'] } },
+      comps: { type: 'ARRAY', items: { type: 'STRING' } },
+      colunas: { type: 'ARRAY', items: { type: 'STRING' } },
+      criterios: { type: 'ARRAY', items: { type: 'STRING' } },
+      area: { type: 'STRING', enum: AREAS }
+    },
+    required: ['titulo', 'como', 'quero', 'para', 'descricao', 'filtros', 'criterios', 'area']
+  };
+  const payload = {
+    systemInstruction: { parts: [{ text: sys }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: schema }
+  };
+  let r = gemini_(key, payload, false);
+  if (r.code === 404) r = gemini_(key, payload, true);
+  if (r.code === 429) return { ok: false, erro: 'A IA atingiu o limite gratuito por agora. Tente de novo em alguns minutos.' };
+  if (r.code !== 200) return { ok: false, erro: 'A IA não respondeu agora. Tente de novo.' };
+  const j = JSON.parse(r.text);
+  const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const txt = t.map(p => p.text || '').join('').trim();
+  let card;
+  try { card = JSON.parse(txt); } catch (_) { const m = txt.match(/\{[\s\S]*\}/); card = m ? JSON.parse(m[0]) : null; }
+  if (!card) return { ok: false, erro: 'A IA respondeu num formato inesperado. Tente de novo.' };
+  return { ok: true, card: card, modelo: PropertiesService.getScriptProperties().getProperty('MODEL') };
+}
+
+function gemini_(key, payload, refresh) {
+  const model = model_(key, refresh);
+  if (!model) return { code: 0 };
+  const r = UrlFetchApp.fetch(GAPI + model + ':generateContent', {
+    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify(payload), muteHttpExceptions: true
+  });
+  return { code: r.getResponseCode(), text: r.getContentText() };
+}
+function model_(key, refresh) {
+  const p = PropertiesService.getScriptProperties();
+  if (!refresh && p.getProperty('MODEL')) return p.getProperty('MODEL');
+  const r = UrlFetchApp.fetch(GAPI + 'models?pageSize=200', { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return '';
+  const ms = (JSON.parse(r.getContentText()).models || [])
+    .filter(m => /gemini/.test(m.name) && (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && !/vision|embedding|tts|image|audio|live|thinking/i.test(m.name))
+    .map(m => m.name).sort().reverse();
+  const pick = ms.find(m => /flash/.test(m) && !/lite|preview|exp/.test(m)) || ms.find(m => /flash/.test(m)) || ms[0] || '';
+  if (pick) p.setProperty('MODEL', pick);
+  return pick;
+}
+function exemplos_(h, tipo) {
+  const r = UrlFetchApp.fetch(BASE + 'cards?pageSize=60', h);
+  if (r.getResponseCode() !== 200) return '';
+  const docs = (JSON.parse(r.getContentText()).documents || []).map(d => d.fields || {});
+  return docs.filter(f => val_(f, 'tipo') === tipo && /No SASSEPE hoje:/.test(val_(f, 'descricao')))
+    .slice(0, 2).map(f => JSON.stringify({
+      titulo: val_(f, 'titulo'), como: val_(f, 'como'), quero: val_(f, 'quero'), para: val_(f, 'para'),
+      descricao: val_(f, 'descricao').slice(0, 2500), filtros: arr_(f, 'filtros'),
+      colunas: arr_(f, 'colunas'), criterios: val_(f, 'criterios').split('\n').filter(String)
+    })).join('\n');
+}
+
+/* ---------------- ajudantes ---------------- */
+function uidFromToken_(t) {
+  let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  while (p.length % 4) p += '=';
+  return JSON.parse(Utilities.newBlob(Utilities.base64Decode(p)).getDataAsString()).user_id;
+}
 function get_(url, h) {
   const r = UrlFetchApp.fetch(url, h);
   return r.getResponseCode() === 200 ? (JSON.parse(r.getContentText()).fields || {}) : null;
 }
-function val_(f, k) { return f[k] && (f[k].stringValue !== undefined ? f[k].stringValue : '') || ''; }
-function out(s) { return ContentService.createTextOutput(s); }
+function val_(f, k) { return (f[k] && f[k].stringValue) || ''; }
+function arr_(f, k) { return ((f[k] && f[k].arrayValue && f[k].arrayValue.values) || []).map(v => v.stringValue || '').filter(String); }
+function esc_(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 // Rode uma vez pelo editor para autorizar o envio de e-mail e o acesso à internet.
 function autorizar() { MailApp.getRemainingDailyQuota(); UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); }
