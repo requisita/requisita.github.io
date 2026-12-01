@@ -15,7 +15,7 @@ const BASE = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/datab
 const APP = 'https://requisita.github.io/';
 const GAPI = 'https://generativelanguage.googleapis.com/v1beta/';
 const GRAF = ['Cartão (número)', 'Barras', 'Colunas', 'Linhas', 'Área', 'Pizza', 'Rosca', 'Barras + linha', 'Tabela', 'Mapa de calor', 'Velocímetro', 'Funil', 'Mapa geográfico'];
-const AREAS = ['', 'regulacao', 'contratos', 'faturamento', 'contas_receber'];
+const AREAS = ['regulacao', 'contratos', 'faturamento', 'contas_receber', 'nenhuma'];
 
 function doPost(e) {
   try {
@@ -107,7 +107,7 @@ function ai_(b, h, callerUid) {
       ? '- params: o que o painel mostra, cada um com grafico exatamente igual a um destes: ' + GRAF.join(', ') + '.\n- comps: comparativos no formato "X atual x Y" (ex.: "Mês atual x mês anterior").'
       : '- colunas: na ordem em que aparecem no relatório.',
     '- criterios: de 3 a 8 critérios de aceite, cada um uma frase testável.',
-    '- area: uma de regulacao, contratos, faturamento, contas_receber, ou vazio se não se encaixar.'
+    '- area: uma de regulacao, contratos, faturamento, contas_receber, ou nenhuma se não se encaixar.'
   ].join('\n');
   const user = [
     formato,
@@ -139,13 +139,18 @@ function ai_(b, h, callerUid) {
   if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, true);
   if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, false, 'models/gemini-2.5-flash');
   if (r.code === 429) return { ok: false, erro: 'A IA atingiu o limite gratuito por agora. Tente de novo em alguns minutos.' };
-  if (r.code !== 200) { console.log('Gemini ' + r.code + ': ' + String(r.text || '').slice(0, 500)); return { ok: false, erro: 'A IA não respondeu agora (código ' + r.code + '). Tente de novo.' }; }
+  if (r.code !== 200) {
+    let msg = ''; try { msg = JSON.parse(r.text).error.message; } catch (_) {}
+    console.log('Gemini ' + r.code + ': ' + String(r.text || '').slice(0, 500));
+    return { ok: false, erro: 'A IA não respondeu agora (código ' + r.code + '). Tente de novo.', detalhe: String(msg).slice(0, 300) };
+  }
   const j = JSON.parse(r.text);
   const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
   const txt = t.map(p => p.text || '').join('').trim();
   let card;
   try { card = JSON.parse(txt); } catch (_) { const m = txt.match(/\{[\s\S]*\}/); card = m ? JSON.parse(m[0]) : null; }
   if (!card) return { ok: false, erro: 'A IA respondeu num formato inesperado. Tente de novo.' };
+  if (card.area === 'nenhuma') card.area = '';
   return { ok: true, card: card, modelo: PropertiesService.getScriptProperties().getProperty('MODEL') };
 }
 
