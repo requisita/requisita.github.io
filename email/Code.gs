@@ -168,11 +168,19 @@ function ai_(b, h, callerUid) {
 function gemini_(key, payload, refresh, forced) {
   const model = forced || model_(key, refresh);
   if (!model) return { code: 0 };
-  const r = UrlFetchApp.fetch(GAPI + model + ':generateContent', {
-    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
-    payload: JSON.stringify(payload), muteHttpExceptions: true
-  });
-  return { code: r.getResponseCode(), text: r.getContentText() };
+  const call = pl => {
+    const r = UrlFetchApp.fetch(GAPI + model + ':generateContent', {
+      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
+      payload: JSON.stringify(pl), muteHttpExceptions: true
+    });
+    return { code: r.getResponseCode(), text: r.getContentText() };
+  };
+  // Raciocínio "baixo": a tarefa é seguir um formato, não resolver um problema difícil. Responde muito mais rápido.
+  const rapido = JSON.parse(JSON.stringify(payload));
+  rapido.generationConfig = Object.assign({}, rapido.generationConfig || {}, { thinkingConfig: { thinkingLevel: 'low' } });
+  let r = call(rapido);
+  if (r.code === 400 && /thinking/i.test(r.text)) r = call(payload);
+  return r;
 }
 function candidatos_(key) {
   const p = PropertiesService.getScriptProperties();
