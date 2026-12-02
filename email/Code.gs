@@ -139,16 +139,13 @@ function ai_(b, h, callerUid) {
     contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: schema }
   };
-  // Tenta vários modelos Flash estáveis: se um estiver congestionado (503) ou indisponível, passa para o próximo.
-  let r = { code: 0 }, tentados = [];
-  for (const m of candidatos_(key)) {
-    tentados.push(m);
-    r = gemini_(key, payload, false, m);
-    if (r.code === 200 || r.code === 429 || r.code === 400) break;
-    if (r.code === 503 || r.code === 500) Utilities.sleep(800);
-    if (tentados.length >= 6) break;
-  }
-  if (r.code === 200) PropertiesService.getScriptProperties().setProperty('MODEL', tentados[tentados.length - 1]);
+  // Uma tentativa por chamada: o app chama de novo com tentativa+1 quando o modelo está congestionado,
+  // e mostra o andamento na tela. Assim ninguém fica minutos esperando sem saber o que acontece.
+  const lista = candidatos_(key), i = Math.max(0, Math.min(+b.tentativa || 0, lista.length - 1));
+  const r = gemini_(key, payload, false, lista[i]);
+  if (r.code === 200) PropertiesService.getScriptProperties().setProperty('MODEL', lista[i]);
+  if ([0, 404, 500, 502, 503, 504].indexOf(r.code) >= 0 && i + 1 < lista.length)
+    return { ok: false, retry: true, tentativa: i, total: lista.length, erro: 'Modelo congestionado, tentando outro…' };
   if (r.code === 429) return { ok: false, erro: 'A IA atingiu o limite gratuito por agora. Tente de novo em alguns minutos.' };
   if (r.code !== 200) {
     let msg = ''; try { msg = JSON.parse(r.text).error.message; } catch (_) {}
@@ -185,8 +182,8 @@ function gemini_(key, payload, refresh, forced) {
 function candidatos_(key) {
   const p = PropertiesService.getScriptProperties();
   let lista = [];
-  try { lista = JSON.parse(p.getProperty('CANDIDATOS') || '[]'); } catch (_) {}
-  const idade = Date.now() - (+p.getProperty('CANDIDATOS_EM') || 0);
+  try { lista = JSON.parse(p.getProperty('CANDIDATOS2') || '[]'); } catch (_) {}
+  const idade = Date.now() - (+(p.getProperty('CANDIDATOS2') ? p.getProperty('CANDIDATOS_EM') : 0) || 0);
   if (!lista.length || idade > 6 * 3600 * 1000) {
     const r = UrlFetchApp.fetch(GAPI + 'models?pageSize=200', { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
     if (r.getResponseCode() === 200) {
@@ -197,8 +194,8 @@ function candidatos_(key) {
       const f = names.filter(n => flash(n) > 0).sort((a, b) => flash(b) - flash(a)).slice(0, 4);
       const l = names.filter(n => lite(n) > 0).sort((a, b) => lite(b) - lite(a)).slice(0, 1);
       const extra = ['models/gemini-flash-latest', 'models/gemini-flash-lite-latest'].filter(n => names.indexOf(n) >= 0);
-      lista = f.concat(extra.slice(0, 1), l, extra.slice(1));
-      p.setProperty('CANDIDATOS', JSON.stringify(lista)); p.setProperty('CANDIDATOS_EM', String(Date.now()));
+      lista = l.concat(f.slice(0, 1), extra.slice(1), f.slice(1), extra.slice(0, 1)).filter((n, k, arr) => arr.indexOf(n) === k);
+      p.setProperty('CANDIDATOS2', JSON.stringify(lista)); p.setProperty('CANDIDATOS_EM', String(Date.now()));
     }
   }
   const atual = p.getProperty('MODEL');

@@ -507,12 +507,17 @@ async function aiGerar(){
  if(aiRunning||!BACKEND_URL)return;const pedido=$('#aiPrompt').value.trim();
  const st=$('#aiStatus');st.classList.remove('err');
  if(pedido.length<8){st.textContent='Descreva o pedido com um pouco mais de detalhe.';st.classList.add('err');$('#aiPrompt').focus();return}
- aiRunning=true;$('#aiBox').classList.add('busy');$('#aiGo').disabled=true;st.textContent='Escrevendo o card com base no SASSEPE… pode levar até 40 segundos.';
+ aiRunning=true;$('#aiBox').classList.add('busy');$('#aiGo').disabled=true;st.textContent='Escrevendo o card com base no SASSEPE… costuma levar de 10 a 40 segundos.';
  const atual={titulo:d.titulo,como:d.como,quero:d.quero,para:d.para,descricao:d.descricao,filtros:d.filtros,params:d.params,comps:d.comps,colunas:d.colunas,criterios:d.criterios};
  try{
-  const idToken=await fb.auth.currentUser.getIdToken();
-  const r=await fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'ai',idToken,pedido,tipo:d.tipo,atual})});
-  const j=await r.json();
+  let j={};
+  for(let tentativa=0;tentativa<8;tentativa++){
+   const idToken=await fb.auth.currentUser.getIdToken();
+   const r=await fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'ai',idToken,pedido,tipo:d.tipo,atual,tentativa})});
+   j=await r.json();
+   if(j.ok||!j.retry)break;
+   st.textContent=`Tentativa ${tentativa+2} de ${j.total||'?'}: o modelo anterior do Google está congestionado, tentando outro…`;
+  }
   if(!j.ok)throw{msg:j.erro};
   const c=j.card||{},S=v=>typeof v==='string'?v.trim():'',A=v=>Array.isArray(v)?v.map(x=>S(typeof x==='string'?x:'')).filter(Boolean):[];
   const prev=clone(d);
