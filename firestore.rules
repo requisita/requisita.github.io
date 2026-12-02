@@ -87,7 +87,7 @@ service cloud.firestore {
     }
     // Confere só os campos em "keys": no create, todos; no update, só os que mudaram.
     function cardFieldsOk(d, keys) {
-      return opt(keys, 'status', d.get('status', null) in ['Em levantamento de requisitos', 'Escrevendo', 'Pronto para desenvolvimento', 'Pronto para validação', 'Concluído'])
+      return opt(keys, 'status', d.get('status', null) in ['Em levantamento de requisitos', 'Escrevendo', 'Pronto para desenvolvimento', 'Em desenvolvimento', 'Pronto para validação', 'Concluído'])
         && opt(keys, 'historico', strList(d.get('historico', null), 500))
         && opt(keys, 'key', d.get('key', null) is string && d.get('key', null).matches('^ECO-[0-9]{1,7}$'))
         && opt(keys, 'tipo', d.get('tipo', null) in ['bi', 'rel'])
