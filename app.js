@@ -443,7 +443,7 @@ function renderRespList(){
  const items=[...l.map(p=>`<button type="button" role="option" class="ropt" data-rpick="${esc(p.id)}" aria-selected="${p.id===d.responsavel}">${avh(p.id,p.nome)}<span><b>${esc(p.nome)}${p.id===me?' (você)':''}</b><small>${esc(p.email)}</small></span>${ck}</button>`)];
  if(d.responsavel&&!($('#respQ').value||'').trim())items.push(`<button type="button" role="option" class="ropt" data-rpick="" aria-selected="false"><span class="av none" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 19.5a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span><b>Tirar responsável</b><small>O card fica sem ninguém</small></span>${ck}</button>`);
  $('#respList').innerHTML=items.length?items.join(''):'<p class="rempty">Ninguém encontrado. Só aparecem pessoas aprovadas no Requisita.</p>';
- $('#respFoot').textContent=`${people.length} pessoa(s) usam o Requisita. Quem você escolher recebe um aviso${MAIL_URL?' e um e-mail':''}.`;
+ $('#respFoot').textContent=`${people.length} pessoa(s) usam o Requisita. Quem você escolher recebe um aviso${MAIL_URL?' e um e-mail em seu nome (com cópia para você)':''}.`;
  rKb=Math.min(rKb,$('#respList').querySelectorAll('.ropt').length-1);paintKb();
 }
 function paintKb(){const o=[...$('#respList').querySelectorAll('.ropt')];o.forEach((b,i)=>b.classList.toggle('kb',i===rKb));if(o[rKb])o[rKb].scrollIntoView({block:'nearest'})}
