@@ -546,7 +546,7 @@ function respTable(list){
  const rows=Object.entries(g).map(([k,cs])=>{const nome=k?(names[k]||cs[0].responsavelNome||'Usuário'):'Sem responsável';const n=grp.map(([,ss])=>cs.filter(c=>ss.includes(c.status)).length);return{k,nome,cs,n,tot:cs.length,done:n[2]}})
   .sort((x,y)=>(!x.k)-(!y.k)||(x.k===me?-1:y.k===me?1:0)||y.tot-x.tot||x.nome.localeCompare(y.nome));
  if(!rows.length)return'';
- const sel=v=>fr===v||(v===me&&fr==='__me')||(v===''&&fr==='__none');
+ const sel=v=>!!fr&&(fr===v||(v===me&&fr==='__me')||(v===''&&fr==='__none'));
  return `<section class="rtab" aria-label="Demandas por responsável"><div class="dph">Demandas por responsável<small>Clique numa pessoa para ver só as demandas dela</small></div>
  <div class="rt-h" aria-hidden="true"><span>Responsável</span><span>Total</span><span>Levantamento</span><span>Desenvolvimento</span><span>Concluídos</span><span>Andamento</span></div>
  ${rows.map(r=>{const pc=r.tot?Math.round(r.done*100/r.tot):0;return `<button type="button" class="rt-r${sel(r.k)?' on':''}" data-frp="${r.k===me?'__me':r.k||'__none'}" title="${esc(r.nome)}: ${r.tot} card(s), ${r.done} concluído(s)"><span class="rt-n">${r.k?avh(r.k,r.nome,'xs'):'<span class="av xs none" aria-hidden="true"></span>'}<b>${esc(r.k===me?r.nome+' (você)':r.nome)}</b></span><span class="rt-v">${r.tot}</span>${r.n.map((x,i)=>`<span class="rt-v"><i style="background:${grp[i][2]}"></i>${x}</span>`).join('')}<span class="rt-bar"><span class="sb">${r.n.map((x,i)=>x?`<i style="width:${x*100/r.tot}%;background:${grp[i][2]}"></i>`:'').join('')}</span><small>${pc}% concluído</small></span></button>`}).join('')}</section>`;
