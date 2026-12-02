@@ -48,11 +48,15 @@ function mail_(b, h, callerUid, caller) {
   const quem = val_(caller, 'nome') || val_(caller, 'email') || 'Alguém do time';
   const key = val_(card, 'key'), titulo = val_(card, 'titulo'), st = val_(card, 'status');
   const nome = val_(to, 'nome') || email, link = APP + '#' + encodeURIComponent(key);
-  MailApp.sendEmail({
-    to: email, name: 'Requisita.ai',
+  // O e-mail vai em nome de quem fez a troca: aparece como "Fulano via Requisita.ai",
+  // a resposta vai para essa pessoa e ela recebe cópia.
+  const quemEmail = val_(caller, 'email');
+  const opcoes = { to: email, name: (quem + ' via Requisita.ai').slice(0, 120) };
+  if (quemEmail) { opcoes.replyTo = quemEmail; opcoes.cc = quemEmail; }
+  MailApp.sendEmail(Object.assign(opcoes, {
     subject: '[Requisita.ai] ' + key + ' agora está com você',
     body: 'Olá, ' + nome + '.\n\n' + quem + ' deixou você como responsável pelo card ' + key + ': ' + titulo +
-      '\nStatus: ' + st + '\n\nAbrir o card: ' + link + '\n\nRequisita.ai · Eco-Maida',
+      '\nStatus: ' + st + '\n\nAbrir o card: ' + link + '\n\nEnviado por ' + quem + ' pelo Requisita.ai · Eco-Maida',
     htmlBody:
       '<div style="font-family:Inter,Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111;max-width:560px">' +
       '<p>Olá, ' + esc_(nome) + '.</p><p><b>' + esc_(quem) + '</b> deixou você como responsável por um card no Requisita.ai.</p>' +
@@ -60,8 +64,8 @@ function mail_(b, h, callerUid, caller) {
       '<div style="font-size:12px;color:#666">' + esc_(key) + ' · ' + esc_(st) + '</div>' +
       '<div style="font-size:16px;font-weight:600;margin-top:2px">' + esc_(titulo) + '</div></div>' +
       '<p><a href="' + esc_(link) + '" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px">Abrir o card</a></p>' +
-      '<p style="font-size:12px;color:#888">Requisita.ai · Eco-Maida. Você recebeu este aviso porque foi escolhido como responsável.</p></div>'
-  });
+      '<p style="font-size:12px;color:#888">Enviado por ' + esc_(quem) + ' pelo Requisita.ai · Eco-Maida. Para responder, basta responder este e-mail.</p></div>'
+  }));
   return { ok: true };
 }
 
