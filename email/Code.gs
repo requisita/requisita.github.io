@@ -139,15 +139,21 @@ function ai_(b, h, callerUid) {
     contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: schema }
   };
-  let r = gemini_(key, payload, false);
-  if (r.code === 503 || r.code === 500) { Utilities.sleep(1500); r = gemini_(key, payload, false); }
-  if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, true);
-  if (r.code !== 200 && r.code !== 429) r = gemini_(key, payload, false, 'models/gemini-flash-latest');
+  // Tenta vários modelos Flash estáveis: se um estiver congestionado (503) ou indisponível, passa para o próximo.
+  let r = { code: 0 }, tentados = [];
+  for (const m of candidatos_(key)) {
+    tentados.push(m);
+    r = gemini_(key, payload, false, m);
+    if (r.code === 200 || r.code === 429 || r.code === 400) break;
+    if (r.code === 503 || r.code === 500) Utilities.sleep(800);
+    if (tentados.length >= 6) break;
+  }
+  if (r.code === 200) PropertiesService.getScriptProperties().setProperty('MODEL', tentados[tentados.length - 1]);
   if (r.code === 429) return { ok: false, erro: 'A IA atingiu o limite gratuito por agora. Tente de novo em alguns minutos.' };
   if (r.code !== 200) {
     let msg = ''; try { msg = JSON.parse(r.text).error.message; } catch (_) {}
     console.log('Gemini ' + r.code + ': ' + String(r.text || '').slice(0, 500));
-    return { ok: false, erro: 'A IA não respondeu agora (código ' + r.code + '). Tente de novo.', detalhe: String(msg).slice(0, 300) };
+    return { ok: false, erro: 'A IA do Google está congestionada agora (código ' + r.code + '). Tente de novo em 1 minuto.', detalhe: String(msg).slice(0, 300) };
   }
   const j = JSON.parse(r.text);
   const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
@@ -167,6 +173,29 @@ function gemini_(key, payload, refresh, forced) {
     payload: JSON.stringify(payload), muteHttpExceptions: true
   });
   return { code: r.getResponseCode(), text: r.getContentText() };
+}
+function candidatos_(key) {
+  const p = PropertiesService.getScriptProperties();
+  let lista = [];
+  try { lista = JSON.parse(p.getProperty('CANDIDATOS') || '[]'); } catch (_) {}
+  const idade = Date.now() - (+p.getProperty('CANDIDATOS_EM') || 0);
+  if (!lista.length || idade > 6 * 3600 * 1000) {
+    const r = UrlFetchApp.fetch(GAPI + 'models?pageSize=200', { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) {
+      const names = (JSON.parse(r.getContentText()).models || [])
+        .filter(m => (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0).map(m => m.name);
+      const ver = re => n => { const m = n.match(re); return m ? +m[1] : 0; };
+      const flash = ver(/^models\/gemini-(\d+(?:\.\d+)?)-flash$/), lite = ver(/^models\/gemini-(\d+(?:\.\d+)?)-flash-lite$/);
+      const f = names.filter(n => flash(n) > 0).sort((a, b) => flash(b) - flash(a)).slice(0, 4);
+      const l = names.filter(n => lite(n) > 0).sort((a, b) => lite(b) - lite(a)).slice(0, 1);
+      const extra = ['models/gemini-flash-latest', 'models/gemini-flash-lite-latest'].filter(n => names.indexOf(n) >= 0);
+      lista = f.concat(extra.slice(0, 1), l, extra.slice(1));
+      p.setProperty('CANDIDATOS', JSON.stringify(lista)); p.setProperty('CANDIDATOS_EM', String(Date.now()));
+    }
+  }
+  const atual = p.getProperty('MODEL');
+  if (atual && lista.indexOf(atual) >= 0) lista = [atual].concat(lista.filter(n => n !== atual));
+  return lista.length ? lista : ['models/gemini-flash-latest', 'models/gemini-3.8-flash'];
 }
 function model_(key, refresh) {
   const p = PropertiesService.getScriptProperties();
