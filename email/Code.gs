@@ -95,11 +95,11 @@ function ai_(b, h, callerUid) {
   const formato = [
     'Tipo do card: ' + (tipo === 'bi' ? 'BI (painel com filtros, parâmetros exibidos com tipo de gráfico e comparativos)' : 'Relatório (filtros e colunas)') + '.',
     'Campos:',
-    '- titulo: curto, sem ponto final.',
+    '- titulo: curto, sem ponto final e sem o código do item (o sistema coloca o código sozinho).',
     '- como: só o perfil de quem usa (ex.: "coordenador da central de autorizações").',
     '- quero: começa com verbo no infinitivo. para: o ganho para o negócio.',
     '- descricao: texto com estas linhas e blocos, nesta ordem, cada bloco separado por uma linha em branco:',
-    '  "Origem: <de onde veio o pedido, ou \'pedido do cliente\'>"',
+    '  "Origem: item <código> da lista de requisitos do cliente." quando o pedido citar o número do item do TR (ex.: 1.14.3, 1.16.7 letras b e c, XLVI); senão "Origem: pedido do cliente."',
     '  "Objetivo final: <o que a pessoa decide ou resolve com isso>"',
     '  "Quem usa e quando: <perfil e frequência>"',
     '  "Como deve funcionar (' + (tipo === 'bi' ? 'BI' : 'Relatório') + '):" seguido de linhas "- ..."',
