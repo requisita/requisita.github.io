@@ -557,7 +557,7 @@ function respTable(list){
  <div class="rt-h" aria-hidden="true"><span>Responsável</span><span>Total</span><span>Levantamento</span><span>Desenvolvimento</span><span>Concluídos</span><span>Andamento</span></div>
  ${rows.map(r=>{const pc=r.tot?Math.round(r.done*100/r.tot):0;return `<button type="button" class="rt-r${sel(r.k)?' on':''}" data-frp="${r.k===me?'__me':r.k||'__none'}" title="${esc(r.nome)}: ${r.tot} card(s), ${r.done} concluído(s)"><span class="rt-n">${r.k?avh(r.k,r.nome,'xs'):'<span class="av xs none" aria-hidden="true"></span>'}<b>${esc(r.k===me?r.nome+' (você)':r.nome)}</b></span><span class="rt-v">${r.tot}</span>${r.n.map((x,i)=>`<span class="rt-v"><i style="background:${grp[i][2]}"></i>${x}</span>`).join('')}<span class="rt-bar"><span class="sb">${r.n.map((x,i)=>x?`<i style="width:${x*100/r.tot}%;background:${grp[i][2]}"></i>`:'').join('')}</span><small>${pc}% concluído</small></span></button>`}).join('')}</section>`;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-frp]');if(!b)return;const v=b.dataset.frp;fr=fr===v?'':v;renderRespFilter();renderCards()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-frclr]')){e.preventDefault();fr='';renderRespFilter();renderCards();return}const b=e.target.closest('[data-frp]');if(!b)return;const v=b.dataset.frp;fr=fr===v?'':v;renderRespFilter();renderCards()});
 
 /* ---------- Copiar para o Jira ---------- */
 function jiraDoc(c){
@@ -637,7 +637,7 @@ function renderDash(){
  const ring=`<svg class="ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="${R}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="19" cy="19" r="${R}" fill="none" stroke="${cor(SI('Concluído'))}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(p/100*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 19 19)"/></svg>`;
  const kpi=(l,n,s,extra='',dot='')=>`<div class="kpi"><span class="kl">${dot?`<i class="kdot" style="background:${dot}"></i>`:''}${l}</span><span class="kn">${n}</span>${extra}<span class="ks">${s}</span></div>`;
  const kp=[
-  kpi([fr?respLabel():'',ft?PLURAL[ft]:'',fa?AREAS[fa]:''].filter(Boolean).join(' · ')||'Cards no backlog',N,`<b>${tb}</b> BI · <b>${tr}</b> Relatório`,`<span class="split" style="grid-column:2;grid-row:2;width:64px;align-self:center"><i style="width:${N?tb*100/N:0}%;background:var(--solid)"></i><i style="width:${N?tr*100/N:0}%;background:var(--silver)"></i></span>`),
+  kpi(([fr?respLabel():'',ft?PLURAL[ft]:'',fa?AREAS[fa]:''].filter(Boolean).join(' · ')||'Cards no backlog')+(fr?` <a href="#" class="kclr" data-frclr title="Mostrar todos os responsáveis">✕ limpar filtro</a>`:''),N,`<b>${tb}</b> BI · <b>${tr}</b> Relatório`,`<span class="split" style="grid-column:2;grid-row:2;width:64px;align-self:center"><i style="width:${N?tb*100/N:0}%;background:var(--solid)"></i><i style="width:${N?tr*100/N:0}%;background:var(--silver)"></i></span>`),
   kpi('Em levantamento',levant,`<b>${cnt[0]}</b> levantando · <b>${cnt[1]}</b> escrevendo`,'',cor(0)),
   kpi('Em desenvolvimento',andamento,`<b>${filaDev}</b> na fila · <b>${emDev}</b> desenvolvendo · <b>${emVal}</b> em validação`,'',cor(SI('Em desenvolvimento'))),
   kpi('Concluídos',`${done}<small>/${N}</small>`,`${p}% do backlog entregue`,ring),
