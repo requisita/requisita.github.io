@@ -527,6 +527,7 @@ async function aiGerar(){
   else if(A(c.colunas).length)d.colunas=A(c.colunas);
   if(A(c.criterios).length)d.criterios=A(c.criterios).join('\n');
   if(!d.area&&AREAS[S(c.area)])d.area=S(c.area);
+  d.titulo=tituloComItem(d.titulo,d.descricao);
   dirty=true;fillForm();save();
   st.textContent='Pronto. Revise o card e clique em Salvar.';
   toast('Card escrito pela IA. Revise e salve.',()=>{d=prev;fillForm();save()});
