@@ -596,6 +596,14 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('#jiraCopy')){const j=jiraDoc(d);toast(await copyRich(j.html,j.text)?'Descrição copiada. Cole no campo Descrição do Jira.':'Não foi possível copiar. Tente de novo.');return}
  if(e.target.closest('#jiraTitle')){let ok=false;try{await navigator.clipboard.writeText(d.titulo||'');ok=true}catch(_){}toast(ok?'Título copiado. Cole no campo Resumo do Jira.':'Não foi possível copiar o título.')}
 });
+
+/* Código do item do TR no título: lido da linha "Origem: item 1.14.3 ..." da descrição. */
+function itemTR(desc){
+ const m=String(desc||'').match(/^\s*Origem:\s*item\s+(\d+(?:\.\d+)*|[IVXLCDM]+)\b(?:,\s*letras?\s+([a-z](?:\s*,\s*[a-z]|\s+e\s+[a-z])*))?/mi);
+ if(!m)return'';const l=m[2]?m[2].split(/\s*,\s*|\s+e\s+/).map(x=>x.trim()).filter(Boolean).join(', '):'';
+ return m[1]+(l?` (${l})`:'');
+}
+function tituloComItem(t,desc){const k=itemTR(desc);t=String(t||'').trim();if(!k||!t)return t;const base=k.split(' ')[0];if(t===base||t.startsWith(base+' ')||t.startsWith(base+' –')||t.startsWith(base+'–'))return t;return `${k} – ${t}`}
 function renderCards(){
  const cnt=t=>cards.filter(c=>!t||c.tipo===t).length;
  const cntA=k=>cards.filter(c=>(!ft||c.tipo===ft)&&c.area===k).length;
@@ -653,7 +661,7 @@ function edit(id){const c=cards.find(c=>c.id==id);if(!c)return;if(location.hash=
 let saving=false;
 async function salvar(){
  if(saving)return;if(!d.titulo.trim()){toast('Escreva o resumo antes de salvar');$('#f-titulo').focus();return}
- saving=true;const now=new Date().toISOString();if(!d.responsavel&&me){d.responsavel=me;d.responsavelNome=myName||''}
+ saving=true;const now=new Date().toISOString();if(!d.responsavel&&me){d.responsavel=me;d.responsavelNome=myName||''}{const nt=tituloComItem(d.titulo,d.descricao);if(nt!==d.titulo){d.titulo=nt;const ti=document.querySelector('[data-f=titulo]');if(ti)ti.value=nt}}
  if(!d.id){d.id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);d.key='ECO-'+(Math.max(0,...cards.map(c=>num(c.key)))+1);d.autor=me||'';d.autorNome=myName||'';d.criadoEm=now}
  else{d.editadoPor=me||'';d.editadoNome=myName||'';d.editadoEm=now}
  const wasNew=!cards.some(c=>c.id===d.id);if(wasNew)history.replaceState(null,'','#'+d.key);try{await persist(d);dirty=false;save();meta();renderCards();toast(`${d.key} salvo`);if(wasNew){renderTipos();openActivity(d);$('#crumbKey').textContent=d.key;document.title=d.key+' · Requisita.ai'}}
