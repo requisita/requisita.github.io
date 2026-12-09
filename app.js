@@ -667,7 +667,7 @@ async function salvar(){
  saving=true;const now=new Date().toISOString();if(!d.responsavel&&me){d.responsavel=me;d.responsavelNome=myName||''}{const nt=tituloComItem(d.titulo,d.descricao);if(nt!==d.titulo){d.titulo=nt;const ti=document.querySelector('[data-f=titulo]');if(ti)ti.value=nt}}
  if(!d.id){d.id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);d.key='ECO-'+(Math.max(0,...cards.map(c=>num(c.key)))+1);d.autor=me||'';d.autorNome=myName||'';d.criadoEm=now}
  else{d.editadoPor=me||'';d.editadoNome=myName||'';d.editadoEm=now}
- const wasNew=!cards.some(c=>c.id===d.id);if(wasNew)history.replaceState(null,'','#'+d.key);try{await persist(d);dirty=false;save();meta();renderCards();toast(`${d.key} salvo`);if(wasNew){renderTipos();openActivity(d);$('#crumbKey').textContent=d.key;document.title=d.key+' · Requisita.ai'}}
+ const wasNew=!cards.some(c=>c.id===d.id);if(wasNew)history.replaceState(null,'','#'+d.key);try{await persist(d);dirty=false;save();meta();renderStatus();renderCards();toast(`${d.key} salvo`);if(wasNew){renderTipos();openActivity(d);$('#crumbKey').textContent=d.key;document.title=d.key+' · Requisita.ai'}}
  catch(e){toast(e&&e.code==='quota_exceeded'?'O backlog atingiu o limite de cards. Exclua cards antigos e salve de novo.':e&&e.code==='invalid_argument'?'Você só tem acesso de leitura a este backlog. Peça acesso de Contribuidor ao dono.':e&&e.code==='permission-denied'?'O servidor recusou o salvamento: confira se algum campo está grande demais.':'Não foi possível salvar agora. Tente de novo.')}
  saving=false;
 }
