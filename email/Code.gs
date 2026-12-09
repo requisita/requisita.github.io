@@ -90,7 +90,7 @@ function ai_(b, h, callerUid) {
     'Você é analista de requisitos sênior da Maida Health. Escreve cards de BI, de relatórios e de requisitos de negócio das áreas (Regulação, Contratos, Faturamento, Contas a Receber, Credenciamento).',
     'Escreve cards de requisitos (histórias de usuário) para o sistema Eco-Maida, usado pelo cliente SASSEPE, plano de saúde dos servidores públicos de Pernambuco. As regras são de plano de saúde e hospitalares.',
     'Use SEMPRE os nomes exatos de módulos, telas, filtros, status, áreas, filas e relatórios que aparecem no CONTEXTO DO SASSEPE. Não invente tabelas, campos de banco ou telas que não estejam no contexto; quando algo não existir, diga isso em "O que falta".',
-    'Antes de propor algo, veja no contexto se já existe painel ou relatório parecido (principalmente no Analytics e nas exportações do Faturamento) e cite isso em "No SASSEPE hoje".',
+    'Antes de propor algo, veja no contexto o que já existe: no módulo (telas, campos, status, regras, filas) e, para BI e relatórios, painéis do Analytics e exportações do Faturamento. Cite isso em "No SASSEPE hoje".',
     'Escreva em português do Brasil, frases curtas, sem jargão de TI desnecessário.',
     '',
     'CONTEXTO DO SASSEPE:', CONTEXTO
@@ -98,8 +98,8 @@ function ai_(b, h, callerUid) {
   const formato = [
     tipo === 'bi' ? 'Área do card: BI (painel com filtros, parâmetros exibidos com tipo de gráfico e comparativos).'
       : tipo === 'rel' ? 'Área do card: Relatórios (filtros e colunas).'
-      : tipo === 'geral' ? 'Área do card: ' + AREA_NOME[areaEsc] + '. É um requisito de negócio, de tela ou de processo, não um painel nem relatório. Deixe filtros, params, comps e colunas vazios.'
-      : 'Área do card: ainda não escolhida. Escolha em "area". Se for bi, preencha filtros, params e comps; se for rel, filtros e colunas; nas outras áreas deixe esses campos vazios.',
+      : tipo === 'geral' ? 'Área do card: ' + AREA_NOME[areaEsc] + '. É uma mudança no próprio módulo ' + AREA_NOME[areaEsc] + ' do SASSEPE (tela, campo, regra, fluxo, status, permissão, notificação ou integração), não um painel nem relatório. Em "Como deve funcionar" descreva o que muda na tela e no fluxo, passo a passo, com os nomes das telas e campos. Deixe filtros, params, comps e colunas vazios.'
+      : 'Área do card: ainda não escolhida. Escolha "area" pelo assunto do pedido: bi para painel/indicador, rel para relatório ou exportação; regulacao, contratos, faturamento, contas_receber ou credenciamento quando for mudança no próprio módulo (tela, campo, regra, fluxo). Se for bi, preencha filtros, params e comps; se for rel, filtros e colunas; nas áreas de módulo deixe esses campos vazios e descreva em "Como deve funcionar" o que muda na tela e no fluxo.',
     'Campos:',
     '- titulo: curto, sem ponto final e sem o código do item (o sistema coloca o código sozinho).',
     '- como: só o perfil de quem usa (ex.: "coordenador da central de autorizações").',
