@@ -15,7 +15,8 @@ const BASE = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/datab
 const APP = 'https://requisita.github.io/';
 const GAPI = 'https://generativelanguage.googleapis.com/v1beta/';
 const GRAF = ['Cartão (número)', 'Barras', 'Colunas', 'Linhas', 'Área', 'Pizza', 'Rosca', 'Barras + linha', 'Tabela', 'Mapa de calor', 'Velocímetro', 'Funil', 'Mapa geográfico'];
-const AREAS = ['regulacao', 'contratos', 'faturamento', 'contas_receber', 'nenhuma'];
+const AREAS = ['bi', 'rel', 'regulacao', 'contratos', 'faturamento', 'contas_receber', 'credenciamento', 'nenhuma'];
+const AREA_NOME = { bi: 'BI', rel: 'Relatórios', regulacao: 'Regulação', contratos: 'Contratos', faturamento: 'Faturamento', contas_receber: 'Contas a Receber', credenciamento: 'Credenciamento' };
 
 function doPost(e) {
   try {
@@ -75,16 +76,18 @@ function ai_(b, h, callerUid) {
   if (!key) return { ok: false, erro: 'A IA ainda não foi configurada.' };
   const pedido = String(b.pedido || '').trim().slice(0, 4000);
   if (pedido.length < 8) return { ok: false, erro: 'Descreva o pedido com um pouco mais de detalhe.' };
-  const tipo = b.tipo === 'rel' ? 'rel' : 'bi';
+  // Área escolhida no card: BI e Relatórios têm especificação (filtros etc.); as outras são requisitos de negócio.
+  const areaEsc = AREA_NOME[b.area] ? b.area : (b.tipo === 'bi' || b.tipo === 'rel' ? b.tipo : '');
+  const tipo = areaEsc === 'bi' || areaEsc === 'rel' ? areaEsc : (areaEsc ? 'geral' : 'livre');
   // Limite: 40 pedidos por hora por pessoa.
   const cache = CacheService.getScriptCache(), rk = 'ai:' + callerUid, n = +(cache.get(rk) || 0);
   if (n >= 40) return { ok: false, erro: 'Muitos pedidos seguidos. Espere alguns minutos.' };
   cache.put(rk, String(n + 1), 3600);
 
-  const exemplos = exemplos_(h, tipo);
+  const exemplos = exemplos_(h, tipo, areaEsc);
   const atual = b.atual && typeof b.atual === 'object' ? JSON.stringify(b.atual).slice(0, 6000) : '';
   const sys = [
-    'Você é analista de requisitos sênior do time de BI e relatórios da Maida Health.',
+    'Você é analista de requisitos sênior da Maida Health. Escreve cards de BI, de relatórios e de requisitos de negócio das áreas (Regulação, Contratos, Faturamento, Contas a Receber, Credenciamento).',
     'Escreve cards de requisitos (histórias de usuário) para o sistema Eco-Maida, usado pelo cliente SASSEPE, plano de saúde dos servidores públicos de Pernambuco. As regras são de plano de saúde e hospitalares.',
     'Use SEMPRE os nomes exatos de módulos, telas, filtros, status, áreas, filas e relatórios que aparecem no CONTEXTO DO SASSEPE. Não invente tabelas, campos de banco ou telas que não estejam no contexto; quando algo não existir, diga isso em "O que falta".',
     'Antes de propor algo, veja no contexto se já existe painel ou relatório parecido (principalmente no Analytics e nas exportações do Faturamento) e cite isso em "No SASSEPE hoje".',
@@ -93,7 +96,10 @@ function ai_(b, h, callerUid) {
     'CONTEXTO DO SASSEPE:', CONTEXTO
   ].join('\n');
   const formato = [
-    'Tipo do card: ' + (tipo === 'bi' ? 'BI (painel com filtros, parâmetros exibidos com tipo de gráfico e comparativos)' : 'Relatório (filtros e colunas)') + '.',
+    tipo === 'bi' ? 'Área do card: BI (painel com filtros, parâmetros exibidos com tipo de gráfico e comparativos).'
+      : tipo === 'rel' ? 'Área do card: Relatórios (filtros e colunas).'
+      : tipo === 'geral' ? 'Área do card: ' + AREA_NOME[areaEsc] + '. É um requisito de negócio, de tela ou de processo, não um painel nem relatório. Deixe filtros, params, comps e colunas vazios.'
+      : 'Área do card: ainda não escolhida. Escolha em "area". Se for bi, preencha filtros, params e comps; se for rel, filtros e colunas; nas outras áreas deixe esses campos vazios.',
     'Campos:',
     '- titulo: curto, sem ponto final e sem o código do item (o sistema coloca o código sozinho).',
     '- como: só o perfil de quem usa (ex.: "coordenador da central de autorizações").',
@@ -102,17 +108,16 @@ function ai_(b, h, callerUid) {
     '  "Origem: item <código> da lista de requisitos do cliente." quando o pedido citar o número do item do TR (ex.: 1.14.3, 1.16.7 letras b e c, XLVI); senão "Origem: pedido do cliente."',
     '  "Objetivo final: <o que a pessoa decide ou resolve com isso>"',
     '  "Quem usa e quando: <perfil e frequência>"',
-    '  "Como deve funcionar (' + (tipo === 'bi' ? 'BI' : 'Relatório') + '):" seguido de linhas "- ..."',
+    '  "Como deve funcionar' + (tipo === 'bi' ? ' (BI)' : tipo === 'rel' ? ' (Relatório)' : '') + ':" seguido de linhas "- ..."',
     '  "Regras de negócio:" seguido de linhas "- ..."',
     '  "No SASSEPE hoje:" seguido de linhas "- Módulo > Tela ..." com o que já existe',
     '  "O que falta:" seguido de linhas "- ..."',
-    '- filtros: nomes de filtro como aparecem no sistema.',
-    tipo === 'bi'
-      ? '- params: o que o painel mostra, cada um com grafico exatamente igual a um destes: ' + GRAF.join(', ') + '.\n- comps: comparativos no formato "X atual x Y" (ex.: "Mês atual x mês anterior").'
-      : '- colunas: na ordem em que aparecem no relatório.',
+    tipo === 'geral' ? '' : '- filtros: nomes de filtro como aparecem no sistema.',
+    tipo === 'bi' || tipo === 'livre' ? '- params (só BI): o que o painel mostra, cada um com grafico exatamente igual a um destes: ' + GRAF.join(', ') + '.\n- comps (só BI): comparativos no formato "X atual x Y" (ex.: "Mês atual x mês anterior").' : '',
+    tipo === 'rel' || tipo === 'livre' ? '- colunas (só Relatórios): na ordem em que aparecem no relatório.' : '',
     '- criterios: de 3 a 8 critérios de aceite, cada um uma frase testável.',
-    '- area: uma de regulacao, contratos, faturamento, contas_receber, ou nenhuma se não se encaixar.'
-  ].join('\n');
+    areaEsc ? '- area: "' + areaEsc + '".' : '- area: uma de bi, rel, regulacao, contratos, faturamento, contas_receber, credenciamento, ou nenhuma se não se encaixar.'
+  ].filter(String).join('\n');
   const user = [
     formato,
     exemplos ? '\nCARDS DO TIME PARA SEGUIR O ESTILO (não copie o conteúdo):\n' + exemplos : '',
@@ -132,7 +137,7 @@ function ai_(b, h, callerUid) {
       criterios: { type: 'ARRAY', items: { type: 'STRING' } },
       area: { type: 'STRING', enum: AREAS }
     },
-    required: ['titulo', 'como', 'quero', 'para', 'descricao', 'filtros', 'criterios', 'area']
+    required: tipo === 'bi' || tipo === 'rel' ? ['titulo', 'como', 'quero', 'para', 'descricao', 'filtros', 'criterios', 'area'] : ['titulo', 'como', 'quero', 'para', 'descricao', 'criterios', 'area']
   };
   const payload = {
     systemInstruction: { parts: [{ text: sys }] },
@@ -216,11 +221,11 @@ function model_(key, refresh) {
   p.setProperty('MODEL', pick);
   return pick;
 }
-function exemplos_(h, tipo) {
+function exemplos_(h, tipo, area) {
   const r = UrlFetchApp.fetch(BASE + 'cards?pageSize=60', h);
   if (r.getResponseCode() !== 200) return '';
   const docs = (JSON.parse(r.getContentText()).documents || []).map(d => d.fields || {});
-  return docs.filter(f => val_(f, 'tipo') === tipo && /No SASSEPE hoje:/.test(val_(f, 'descricao')))
+  return docs.filter(f => (tipo === 'geral' ? val_(f, 'area') === area : tipo === 'livre' ? true : val_(f, 'tipo') === tipo) && /No SASSEPE hoje:/.test(val_(f, 'descricao')))
     .slice(0, 2).map(f => JSON.stringify({
       titulo: val_(f, 'titulo'), como: val_(f, 'como'), quero: val_(f, 'quero'), para: val_(f, 'para'),
       descricao: val_(f, 'descricao').slice(0, 2500), filtros: arr_(f, 'filtros'),

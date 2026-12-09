@@ -90,7 +90,7 @@ service cloud.firestore {
       return opt(keys, 'status', d.get('status', null) in ['Em levantamento de requisitos', 'Escrevendo', 'Pronto para desenvolvimento', 'Em desenvolvimento', 'Pronto para validação', 'Concluído'])
         && opt(keys, 'historico', strList(d.get('historico', null), 500))
         && opt(keys, 'key', d.get('key', null) is string && d.get('key', null).matches('^ECO-[0-9]{1,7}$'))
-        && opt(keys, 'tipo', d.get('tipo', null) in ['bi', 'rel'])
+        && opt(keys, 'tipo', d.get('tipo', null) in ['bi', 'rel', ''])
         && opt(keys, 'titulo', str(d.get('titulo', null), 500))
         && opt(keys, 'prioridade', d.get('prioridade', null) in ['Baixa', 'Média', 'Alta'])
         && opt(keys, 'como', str(d.get('como', null), 2000))
@@ -115,7 +115,7 @@ service cloud.firestore {
         && opt(keys, 'nAnexos', d.get('nAnexos', null) is int)
         && opt(keys, 'responsavel', str(d.get('responsavel', null), 128))
         && opt(keys, 'responsavelNome', str(d.get('responsavelNome', null), 120))
-        && opt(keys, 'area', d.get('area', null) in ['', 'regulacao', 'contratos', 'faturamento', 'contas_receber']);
+        && opt(keys, 'area', d.get('area', null) in ['', 'bi', 'rel', 'regulacao', 'contratos', 'faturamento', 'contas_receber', 'credenciamento']);
     }
     // Campos que não mudam depois de criados (só podem ser preenchidos se o card antigo não tinha).
     function keepsOrFills(k) {
@@ -135,12 +135,12 @@ service cloud.firestore {
         && cardFieldsOk(request.resource.data, request.resource.data.keys())
         && (request.resource.data.get('autor', '') == uid() || isMaster());
 
-      // Editar: qualquer membro edita o conteúdo, mas autor, data de criação, código e tipo ficam travados.
+      // Editar: qualquer membro edita o conteúdo, mas autor, data de criação, e código ficam travados.
       allow update: if member()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(cardKeys())
         && cardFieldsOk(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
         && keepsOrFills('autor') && keepsOrFills('autorNome') && keepsOrFills('criadoEm')
-        && keepsOrFills('key') && keepsOrFills('tipo')
+        && keepsOrFills('key')
         && (!('autor' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.autor == uid())
         && (!('editadoPor' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.editadoPor == uid());
 

@@ -7,10 +7,12 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const TYPES={bi:'BI',rel:'Relatório'},PLURAL={bi:'BI',rel:'Relatórios'};
-const AREAS={regulacao:'Regulação',contratos:'Contratos',faturamento:'Faturamento',contas_receber:'Contas a Receber'};
+const AREAS={bi:'BI',rel:'Relatórios',regulacao:'Regulação',contratos:'Contratos',faturamento:'Faturamento',contas_receber:'Contas a Receber',credenciamento:'Credenciamento'};
+const ESP=a=>a==='bi'||a==='rel';
+const ACOR={bi:'var(--solid)',rel:'var(--silver)',regulacao:'#4c9aff',contratos:'#8777d9',faturamento:'#36b37e',contas_receber:'#f5a623',credenciamento:'#00b8d9'};
 let fa='',fr='',respManual=false,googlePhoto='',triedPhoto=false;const fotos={};
-const SVG={hist:'<svg viewBox="0 0 10 10"><path d="M2.5 1.5h5v7L5 6.8 2.5 8.5z" fill="var(--onsolid)"/></svg>',bi:'<svg viewBox="0 0 10 10"><path d="M1.5 8.5V5.5M5 8.5v-7M8.5 8.5V3.5" stroke="#000" stroke-width="1.6"/></svg>',rel:'<svg viewBox="0 0 10 10"><path d="M2 2.5h6M2 5h6M2 7.5h4" stroke="var(--solid)" stroke-width="1.3"/></svg>'};
-const ico=t=>`<span class="ico ${t}" title="${TYPES[t]}">${SVG[t]}</span>`;
+const SVG={hist:'<svg viewBox="0 0 10 10"><path d="M2.5 1.5h5v7L5 6.8 2.5 8.5z" fill="var(--onsolid)"/></svg>',bi:'<svg viewBox="0 0 10 10"><path d="M1.5 8.5V5.5M5 8.5v-7M8.5 8.5V3.5" stroke="#000" stroke-width="1.6"/></svg>',rel:'<svg viewBox="0 0 10 10"><path d="M2 2.5h6M2 5h6M2 7.5h4" stroke="var(--solid)" stroke-width="1.3"/></svg>',gen:'<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="2.4" fill="currentColor"/></svg>'};
+const ico=(t,a)=>TYPES[t]?`<span class="ico ${t}" title="${TYPES[t]}">${SVG[t]}</span>`:`<span class="ico gen" title="${AREAS[a]||'Sem área'}" style="color:${ACOR[a]||'var(--mut)'}">${SVG.gen}</span>`;
 const LISTS={filtros:{t:'Filtros',ph:'Ex.: Período'},params:{t:'Parâmetros exibidos',ph:'Ex.: Total do mês'},comps:{t:'Comparativos',ph:'Ex.: Mês atual x anterior'},colunas:{t:'Colunas',ph:'Ex.: Data'}};
 const GRAF=['Cartão (número)','Barras','Colunas','Linhas','Área','Pizza','Rosca','Barras + linha','Tabela','Mapa de calor','Velocímetro','Funil','Mapa geográfico'];
 const pnome=x=>typeof x==='string'?x:String(x&&x.nome||'');
@@ -21,8 +23,8 @@ const STCOR=['#f5a623','#4c9aff','#8777d9','#c377e0','#00b8d9','#36b37e'];
 const SI=s=>STATUS.indexOf(s);
 const stIdx=s=>Math.max(0,STATUS.indexOf(s));
 const FIELDS=['status','historico','key','tipo','titulo','prioridade','como','quero','para','descricao','criterios','filtros','params','comps','colunas','integracoes','links','integDetalhe','autor','autorNome','criadoEm','editadoPor','editadoNome','editadoEm','responsavel','responsavelNome','area'];
-const blank=t=>({id:null,status:STATUS[0],historico:[],key:'',tipo:TYPES[t]?t:'bi',titulo:'',prioridade:'Média',como:'',quero:'',para:'',descricao:'',criterios:'',filtros:[],params:[],comps:[],colunas:[],integracoes:[],links:{},integDetalhe:'',responsavel:'',responsavelNome:'',area:''});
-const norm=(c,id)=>{const o=Object.assign(blank(c.tipo),{});FIELDS.forEach(k=>{if(c[k]!==undefined)o[k]=c[k]});if(!TYPES[o.tipo])o.tipo='bi';['filtros','params','comps','colunas','integracoes'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[];o[k]=k==='params'?o[k].map(x=>({nome:pnome(x),grafico:String(x&&x.grafico||'')})):o[k].map(x=>String(x??''))});['titulo','como','quero','para','descricao','criterios','integDetalhe','prioridade','key'].forEach(k=>o[k]=String(o[k]??''));{const l={};if(o.links&&typeof o.links==='object')Object.keys(o.links).forEach(k=>{l[String(k)]=String(o.links[k]??'')});o.links=l}if(o.status==='Em validação cliente')o.status=STATUS[0];if(!STATUS.includes(o.status))o.status=STATUS[0];o.historico=Array.isArray(o.historico)?o.historico.filter(x=>x&&typeof x==='object').map(x=>({de:String(x.de||''),para:String(x.para||''),motivo:String(x.motivo||''),porUid:String(x.porUid||''),porNome:String(x.porNome||''),em:String(x.em||'')})).slice(-100):[];['responsavel','responsavelNome','area'].forEach(k=>o[k]=String(o[k]??''));if(!AREAS[o.area])o.area='';o.nComentarios=Math.max(0,+c.nComentarios||0);o.nAnexos=Math.max(0,+c.nAnexos||0);o.id=id;return o};
+const blank=a=>({id:null,status:STATUS[0],historico:[],key:'',tipo:ESP(a)?a:'',titulo:'',prioridade:'Média',como:'',quero:'',para:'',descricao:'',criterios:'',filtros:[],params:[],comps:[],colunas:[],integracoes:[],links:{},integDetalhe:'',responsavel:'',responsavelNome:'',area:AREAS[a]?a:''});
+const norm=(c,id)=>{const o=Object.assign(blank(''),{});FIELDS.forEach(k=>{if(c[k]!==undefined)o[k]=c[k]});['filtros','params','comps','colunas','integracoes'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[];o[k]=k==='params'?o[k].map(x=>({nome:pnome(x),grafico:String(x&&x.grafico||'')})):o[k].map(x=>String(x??''))});['titulo','como','quero','para','descricao','criterios','integDetalhe','prioridade','key'].forEach(k=>o[k]=String(o[k]??''));{const l={};if(o.links&&typeof o.links==='object')Object.keys(o.links).forEach(k=>{l[String(k)]=String(o.links[k]??'')});o.links=l}if(o.status==='Em validação cliente')o.status=STATUS[0];if(!STATUS.includes(o.status))o.status=STATUS[0];o.historico=Array.isArray(o.historico)?o.historico.filter(x=>x&&typeof x==='object').map(x=>({de:String(x.de||''),para:String(x.para||''),motivo:String(x.motivo||''),porUid:String(x.porUid||''),porNome:String(x.porNome||''),em:String(x.em||'')})).slice(-100):[];['responsavel','responsavelNome','area','tipo'].forEach(k=>o[k]=String(o[k]??''));{let a=AREAS[o.area]?o.area:'',t=TYPES[o.tipo]?o.tipo:'';if(ESP(a))t=a;const esp=o.filtros.length||o.params.length||o.comps.length||o.colunas.length;o.area=t&&(!a||esp)?t:a;o.tipo=ESP(o.area)?o.area:''}o.nComentarios=Math.max(0,+c.nComentarios||0);o.nAnexos=Math.max(0,+c.nAnexos||0);o.id=id;return o};
 const okUrl=u=>/^https:\/\/\S+$/i.test(String(u||'').trim());
 const linkOf=(c,t)=>String((c.links||{})[t]||'').trim();
 let cards=[],integ=['Cervello','Jira'],d=norm(store.get(DKEY,{}),store.get(DKEY,{}).id||null),undo=null,tt,ft='',db=null,user=null,me=null,names={};
@@ -163,11 +165,11 @@ function confirmBack(){const m=$('#rText').value.trim();if(m.length<5){$('#rErr'
 /* ---------- navegação: backlog <-> card ---------- */
 let cardsLoaded=false,dirty=false,amMaster=false,people=[],unsubNot=null,unsubCom=null,unsubAnx=null,comments=[],anexos={},pend=[],mentionMap={},notifs=[],mSel=0,mList=[],openId=null;
 function showView(v){$('#vBacklog').hidden=v!=='backlog';$('#vCard').hidden=v!=='card';document.title=v==='card'?`${d.key||'Novo card'} · Requisita.ai`:'Requisita.ai';window.scrollTo(0,0)}
-function newCard(){d=blank(d.tipo||'bi');dirty=false;fillForm();if(location.hash!=='#novo')history.pushState(null,'','#novo');showView('card');openActivity(null);$('#f-titulo').focus()}
+function newCard(){d=blank(fa);dirty=false;fillForm();if(location.hash!=='#novo')history.pushState(null,'','#novo');showView('card');openActivity(null);$('#f-titulo').focus()}
 function route(){
  const k=decodeURIComponent(location.hash.slice(1));
  if(!k){showView('backlog');openActivity(null);renderCards();return}
- if(k==='novo'){if(d.id){d=blank(d.tipo||'bi');fillForm()}showView('card');openActivity(null);return}
+ if(k==='novo'){if(d.id){d=blank(fa);fillForm()}showView('card');openActivity(null);return}
  const c=cards.find(x=>x.key===k||x.id===k);
  if(!c){if(cardsLoaded||local.on){toast('Card não encontrado');history.replaceState(null,'',location.pathname);showView('backlog')}return}
  if(d.id!==c.id){d=clone(c);dirty=false;fillForm()}else{renderTipos();aiShow();renderResp()}
@@ -339,12 +341,13 @@ const who=(id,nm)=>id?(id===me?'você':(names[id]||nm||'Alguém do time')):'';
 
 /* ---------- interface ---------- */
 function renderTipos(){
- const saved=!!(d.id&&cards.some(c=>c.id===d.id));$('#tipoNovo').hidden=saved;$('#tipoBadge').hidden=!saved;$('#tipoBadge').innerHTML=ico(d.tipo)+(d.tipo==='bi'?'BI':'Relatório');
- document.querySelectorAll('.tipos button').forEach(b=>{b.innerHTML=ico(b.dataset.type)+TYPES[b.dataset.type];b.classList.toggle('on',b.dataset.type===d.tipo);b.setAttribute('aria-selected',b.dataset.type===d.tipo)});
- $('#tipoFix').innerHTML=ico(d.tipo)+TYPES[d.tipo];
+ const saved=!!(d.id&&cards.some(c=>c.id===d.id));$('#tipoNovo').hidden=saved;$('#tipoBadge').hidden=!saved||!d.area;$('#tipoBadge').innerHTML=d.area?ico(d.tipo,d.area)+esc(AREAS[d.area]):'';
+ $('#areaChips').innerHTML=Object.entries(AREAS).map(([k,n])=>`<button type="button" data-type="${k}" class="${d.area===k?'on':''}" aria-pressed="${d.area===k}">${ico(ESP(k)?k:'',k)}${esc(n)}</button>`).join('');
+ const sel=document.querySelector('[data-f="area"]');if(sel)sel.value=d.area;
 }
+function setArea(a){d.area=AREAS[a]?a:'';d.tipo=ESP(d.area)?d.area:'';dirty=true;renderTipos();renderExtra();save()}
 function renderExtra(){
- $('#extra').innerHTML=BY[d.tipo].map(k=>`<div><h3>${LISTS[k].t}</h3>${d[k].map((v,i)=>`<div class="item"><input class="inl" data-l="${k}" data-i="${i}" value="${esc(pnome(v))}" placeholder="${esc(LISTS[k].ph)}" aria-label="${LISTS[k].t} ${i+1}">${k==='params'?`<select class="graf" data-g="${i}" aria-label="Tipo de gráfico de ${esc(pnome(v)||'parâmetro '+(i+1))}"><option value="">Tipo de gráfico</option>${GRAF.map(g=>`<option${v.grafico===g?' selected':''}>${g}</option>`).join('')}</select>`:''}<button type="button" class="x" data-del="${k}" data-i="${i}" aria-label="Remover">×</button></div>`).join('')}<button type="button" class="lnk" data-add="${k}">+ Adicionar</button></div>`).join('');
+ const ks=BY[d.tipo]||[];$('#extra').hidden=!ks.length;$('#extra').innerHTML=ks.map(k=>`<div><h3>${LISTS[k].t}</h3>${d[k].map((v,i)=>`<div class="item"><input class="inl" data-l="${k}" data-i="${i}" value="${esc(pnome(v))}" placeholder="${esc(LISTS[k].ph)}" aria-label="${LISTS[k].t} ${i+1}">${k==='params'?`<select class="graf" data-g="${i}" aria-label="Tipo de gráfico de ${esc(pnome(v)||'parâmetro '+(i+1))}"><option value="">Tipo de gráfico</option>${GRAF.map(g=>`<option${v.grafico===g?' selected':''}>${g}</option>`).join('')}</select>`:''}<button type="button" class="x" data-del="${k}" data-i="${i}" aria-label="Remover">×</button></div>`).join('')}<button type="button" class="lnk" data-add="${k}">+ Adicionar</button></div>`).join('');
  
 }
 function renderLinks(){
@@ -400,11 +403,11 @@ function save(){store.set(DKEY,d)}
 function md(c,plain){
  const B=s=>plain?s:`**${s}**`,Hm=s=>plain?s.toUpperCase():`### ${s}`,L=[];
  L.push(plain?(c.titulo||'Sem título'):`## ${c.titulo||'Sem título'}`);
- L.push(`${B('Status:')} ${c.status||STATUS[0]}`,`${B('Sistema:')} ${SISTEMA}`,`${B('Tipo:')} ${TYPES[c.tipo]}`,`${B('Prioridade:')} ${c.prioridade}`);
+ L.push(`${B('Status:')} ${c.status||STATUS[0]}`,`${B('Sistema:')} ${SISTEMA}`,`${B('Área:')} ${AREAS[c.area]||'—'}`,`${B('Prioridade:')} ${c.prioridade}`);
  {const ls=LINKNAMES.filter(t=>okUrl(linkOf(c,t)));if(ls.length)L.push(`${B('Links:')} `+ls.map(t=>plain?`${t}: ${linkOf(c,t)}`:`[${t}](${linkOf(c,t)})`).join(' | '))}
  L.push('',`${B('Como')} ${c.como||'…'}, ${B('quero')} ${c.quero||'…'}, ${B('para')} ${c.para||'…'}.`);
  if(c.descricao)L.push('',Hm('Descrição'),c.descricao);
- BY[c.tipo].forEach(k=>{if(k==='params'){const a=paramsOk(c);if(a.length)L.push('',Hm(LISTS[k].t),...a.map(p=>`- ${p.nome}${p.grafico?` (gráfico: ${p.grafico})`:''}`));return}const a=vals(k,c);if(a.length)L.push('',Hm(LISTS[k].t),...a.map(x=>'- '+x))});
+ (BY[c.tipo]||[]).forEach(k=>{if(k==='params'){const a=paramsOk(c);if(a.length)L.push('',Hm(LISTS[k].t),...a.map(p=>`- ${p.nome}${p.grafico?` (gráfico: ${p.grafico})`:''}`));return}const a=vals(k,c);if(a.length)L.push('',Hm(LISTS[k].t),...a.map(x=>'- '+x))});
  const crit=c.criterios.split('\n').map(s=>s.trim()).filter(Boolean);
  if(crit.length)L.push('',Hm('Critérios de aceite'),...crit.map(x=>(plain?'- ':'- [ ] ')+x));
  return L.join('\n');
@@ -513,7 +516,7 @@ async function aiGerar(){
   let j={};
   for(let tentativa=0;tentativa<8;tentativa++){
    const idToken=await fb.auth.currentUser.getIdToken();
-   const r=await fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'ai',idToken,pedido,tipo:d.tipo,atual,tentativa})});
+   const r=await fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'ai',idToken,pedido,tipo:d.tipo,area:d.area,atual,tentativa})});
    j=await r.json();
    if(j.ok||!j.retry)break;
    st.textContent=`Tentativa ${tentativa+2} de ${j.total||'?'}: o modelo anterior do Google está congestionado, tentando outro…`;
@@ -522,11 +525,11 @@ async function aiGerar(){
   const c=j.card||{},S=v=>typeof v==='string'?v.trim():'',A=v=>Array.isArray(v)?v.map(x=>S(typeof x==='string'?x:'')).filter(Boolean):[];
   const prev=clone(d);
   ['titulo','como','quero','para','descricao'].forEach(k=>{const v=S(c[k]);if(v)d[k]=v});
-  if(A(c.filtros).length)d.filtros=A(c.filtros);
+  if(!d.area&&AREAS[S(c.area)]){d.area=S(c.area);d.tipo=ESP(d.area)?d.area:''}
+  if(ESP(d.area)&&A(c.filtros).length)d.filtros=A(c.filtros);
   if(d.tipo==='bi'){const p=Array.isArray(c.params)?c.params.filter(p=>p&&S(p.nome)).map(p=>({nome:S(p.nome),grafico:GRAF.includes(S(p.grafico))?S(p.grafico):''})):[];if(p.length)d.params=p;if(A(c.comps).length)d.comps=A(c.comps)}
-  else if(A(c.colunas).length)d.colunas=A(c.colunas);
+  else if(d.tipo==='rel'&&A(c.colunas).length)d.colunas=A(c.colunas);
   if(A(c.criterios).length)d.criterios=A(c.criterios).join('\n');
-  if(!d.area&&AREAS[S(c.area)])d.area=S(c.area);
   d.titulo=tituloComItem(d.titulo,d.descricao);
   dirty=true;fillForm();save();
   st.textContent='Pronto. Revise o card e clique em Salvar.';
@@ -575,14 +578,14 @@ function jiraDoc(c){
   H.push('<h2>Contexto</h2>'+tmp.innerHTML);T.push('','CONTEXTO',c.descricao.trim());
  }
  const f=vals('filtros',c);
- H.push(`<h2>${c.tipo==='bi'?'Especificação do BI':'Especificação do relatório'}</h2>`);T.push('',c.tipo==='bi'?'ESPECIFICAÇÃO DO BI':'ESPECIFICAÇÃO DO RELATÓRIO');
+if(ESP(c.tipo)){ H.push(`<h2>${c.tipo==='bi'?'Especificação do BI':'Especificação do relatório'}</h2>`);T.push('',c.tipo==='bi'?'ESPECIFICAÇÃO DO BI':'ESPECIFICAÇÃO DO RELATÓRIO');
  if(f.length){H.push(`<h3>${c.tipo==='bi'?'Filtros em tela':'Filtros'}</h3><ul>${f.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`);T.push(c.tipo==='bi'?'Filtros em tela:':'Filtros:',...f.map(x=>'- '+x))}
  if(c.tipo==='bi'){
   const p=paramsOk(c);if(p.length){H.push(`<h3>O que o painel mostra</h3><table><thead><tr><th>Parâmetro exibido</th><th>Tipo de gráfico</th></tr></thead><tbody>${p.map(x=>`<tr><td>${E(x.nome)}</td><td>${E(x.grafico||'A definir')}</td></tr>`).join('')}</tbody></table>`);T.push('O que o painel mostra:',...p.map(x=>`- ${x.nome} (gráfico: ${x.grafico||'a definir'})`))}
   const cp=vals('comps',c);if(cp.length){H.push(`<h3>Comparativos</h3><ul>${cp.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`);T.push('Comparativos:',...cp.map(x=>'- '+x))}
- }else{const co=vals('colunas',c);if(co.length){H.push(`<h3>Colunas (nesta ordem)</h3><ol>${co.map(x=>`<li>${E(x)}</li>`).join('')}</ol>`);T.push('Colunas (nesta ordem):',...co.map((x,i)=>`${i+1}. ${x}`))}}
+ }else{const co=vals('colunas',c);if(co.length){H.push(`<h3>Colunas (nesta ordem)</h3><ol>${co.map(x=>`<li>${E(x)}</li>`).join('')}</ol>`);T.push('Colunas (nesta ordem):',...co.map((x,i)=>`${i+1}. ${x}`))}}}
  if(crit.length){H.push(`<h2>Critérios de aceite</h2><ol>${crit.map(x=>`<li>${E(x)}</li>`).join('')}</ol>`);T.push('','CRITÉRIOS DE ACEITE',...crit.map((x,i)=>`${i+1}. ${x}`))}
- const info=[['Sistema',SISTEMA],['Tipo',TYPES[c.tipo]],['Área',AREAS[c.area]||'—'],['Prioridade',c.prioridade],['Status',c.status],['Responsável',resp||'—']];
+ const info=[['Sistema',SISTEMA],['Área',AREAS[c.area]||'—'],['Prioridade',c.prioridade],['Status',c.status],['Responsável',resp||'—']];
  const ls=LINKNAMES.filter(t=>okUrl(linkOf(c,t)));
  H.push(`<hr><p>${info.map(([k,v])=>`<strong>${k}:</strong> ${E(v||'—')}`).join(' &nbsp;·&nbsp; ')}</p><p><strong>Card no Requisita.ai:</strong> <a href="${E(link)}">${E(c.key||'')}</a>${ls.map(t=>` &nbsp;·&nbsp; <strong>${E(t)}:</strong> <a href="${E(linkOf(c,t))}">${E(linkOf(c,t))}</a>`).join('')}</p>`);
  T.push('','---',info.map(([k,v])=>`${k}: ${v||'—'}`).join(' · '),`Card no Requisita.ai: ${link}`,...ls.map(t=>`${t}: ${linkOf(c,t)}`));
@@ -606,12 +609,11 @@ function itemTR(desc){
 }
 function tituloComItem(t,desc){const k=itemTR(desc);t=String(t||'').trim();if(!k||!t)return t;const base=k.split(' ')[0];if(t===base||t.startsWith(base+' ')||t.startsWith(base+' –')||t.startsWith(base+'–'))return t;return `${k} – ${t}`}
 function renderCards(){
- const cnt=t=>cards.filter(c=>!t||c.tipo===t).length;
- const cntA=k=>cards.filter(c=>(!ft||c.tipo===ft)&&c.area===k).length;
- $('#ftabs').innerHTML=[['','Todos'],['bi',PLURAL.bi],['rel',PLURAL.rel]].map(([t,n])=>`<button type="button" data-ft="${t}" class="${(t===''?(ft===''&&!fa):ft===t)?'on':''}" role="tab" aria-selected="${ft===t}">${n}<small>${t===''?cards.length:cnt(t)}</small></button>`).join('')+'<span class="tsep" aria-hidden="true"></span>'+Object.entries(AREAS).map(([k,n])=>`<button type="button" data-fa="${k}" class="area${fa===k?' on':''}" aria-pressed="${fa===k}" title="Mostrar só os cards de ${n}">${n}<small>${cntA(k)}</small></button>`).join('');
+ const cntA=k=>cards.filter(c=>c.area===k).length;
+ $('#ftabs').innerHTML=[['','Todos'],...Object.entries(AREAS)].map(([k,n])=>`<button type="button" data-fa="${k}" class="${fa===k?'on':''}" role="tab" aria-selected="${fa===k}">${esc(n)}<small>${k?cntA(k):cards.length}</small></button>`).join('');
  const q=$('#busca').value.trim().toLowerCase();
- const fs=$('#fStatus').value;const list=cards.filter(c=>(!ft||c.tipo===ft)&&(!fa||c.area===fa)&&respOk(c)&&(!fs||c.status===fs)&&(!q||[c.key,c.titulo,c.quero].join(' ').toLowerCase().includes(q)));
- $('#cards').innerHTML=list.length?list.map(c=>`<div class="li${c.id===d.id?' cur':''}">${ico(c.tipo)}<span class="k">${esc(c.key)}</span><span class="t" data-edit="${esc(c.id)}" tabindex="0" role="button">${esc(c.titulo||'Sem título')}</span><span class="tg tags">${c.area?`<span class="achip">${esc(AREAS[c.area])}</span>`:''}${LINKNAMES.filter(t=>okUrl(linkOf(c,t))).map(t=>{const u=linkOf(c,t);return okUrl(u)?`<a class="tag tl" href="${esc(u)}" target="_blank" rel="noopener" title="Abrir ${esc(t)}">${esc(t)} ↗</a>`:`<span class="tag" style="padding-right:6px">${esc(t)}</span>`}).join('')}</span><span class="st"><span class="slz" style="--sc:${STCOR[stIdx(c.status)]}"><i class="dot"></i>${esc(c.status)}</span></span><span class="who" title="${c.responsavel?'Responsável: '+esc(names[c.responsavel]||c.responsavelNome):'Sem responsável'}">${c.responsavel?avh(c.responsavel,names[c.responsavel]||c.responsavelNome,'xs')+`<span>${esc(c.responsavel===me?'Você':first(names[c.responsavel]||c.responsavelNome))}</span>`:'<span class="nores">Sem responsável</span>'}</span><span class="cc" title="${c.nComentarios} comentário(s), ${c.nAnexos} anexo(s)">${c.nComentarios?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>${c.nComentarios}`:''}</span><span class="p">${esc(c.prioridade)}</span><span class="a"><button type="button" data-copy="${esc(c.id)}">Copiar</button>${canDel(c)?`<button type="button" data-rm="${esc(c.id)}">Excluir</button>`:''}</span></div>`).join('')
+ const fs=$('#fStatus').value;const list=cards.filter(c=>(!fa||c.area===fa)&&respOk(c)&&(!fs||c.status===fs)&&(!q||[c.key,c.titulo,c.quero].join(' ').toLowerCase().includes(q)));
+ $('#cards').innerHTML=list.length?list.map(c=>`<div class="li${c.id===d.id?' cur':''}">${ico(c.tipo,c.area)}<span class="k">${esc(c.key)}</span><span class="t" data-edit="${esc(c.id)}" tabindex="0" role="button">${esc(c.titulo||'Sem título')}</span><span class="tg tags">${c.area&&!ESP(c.area)?`<span class="achip">${esc(AREAS[c.area])}</span>`:''}${LINKNAMES.filter(t=>okUrl(linkOf(c,t))).map(t=>{const u=linkOf(c,t);return okUrl(u)?`<a class="tag tl" href="${esc(u)}" target="_blank" rel="noopener" title="Abrir ${esc(t)}">${esc(t)} ↗</a>`:`<span class="tag" style="padding-right:6px">${esc(t)}</span>`}).join('')}</span><span class="st"><span class="slz" style="--sc:${STCOR[stIdx(c.status)]}"><i class="dot"></i>${esc(c.status)}</span></span><span class="who" title="${c.responsavel?'Responsável: '+esc(names[c.responsavel]||c.responsavelNome):'Sem responsável'}">${c.responsavel?avh(c.responsavel,names[c.responsavel]||c.responsavelNome,'xs')+`<span>${esc(c.responsavel===me?'Você':first(names[c.responsavel]||c.responsavelNome))}</span>`:'<span class="nores">Sem responsável</span>'}</span><span class="cc" title="${c.nComentarios} comentário(s), ${c.nAnexos} anexo(s)">${c.nComentarios?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>${c.nComentarios}`:''}</span><span class="p">${esc(c.prioridade)}</span><span class="a"><button type="button" data-copy="${esc(c.id)}">Copiar</button>${canDel(c)?`<button type="button" data-rm="${esc(c.id)}">Excluir</button>`:''}</span></div>`).join('')
   :`<p class="empty">${cards.length?'Nenhum card neste filtro.':'O backlog está vazio. Clique em Criar card para começar.'}</p>`;
  renderDash();
 }
@@ -620,11 +622,11 @@ let dashOn=true;try{dashOn=localStorage.getItem('rq-dash')!=='0'}catch(e){}
 let dashAnimDone=false;
 function renderDash(){
  const el=$('#dash');el.hidden=!dashOn;$('#dTog').setAttribute('aria-expanded',dashOn);$('#dTog span').textContent=dashOn?'Ocultar gráficos':'Mostrar gráficos';if(!dashOn)return;
- const baseAll=cards.filter(c=>(!ft||c.tipo===ft)&&(!fa||c.area===fa)),base=baseAll.filter(respOk),N=base.length,fs=$('#fStatus').value;
+ const baseAll=cards.filter(c=>!fa||c.area===fa),base=baseAll.filter(respOk),N=base.length,fs=$('#fStatus').value;
  const pc=n=>N?Math.round(n*100/N):0,cor=i=>STCOR[i];
  const by=STATUS.map(s=>base.filter(c=>c.status===s)),cnt=by.map(a=>a.length);
  const levant=cnt[SI('Em levantamento de requisitos')]+cnt[SI('Escrevendo')],filaDev=cnt[SI('Pronto para desenvolvimento')],emDev=cnt[SI('Em desenvolvimento')],emVal=cnt[SI('Pronto para validação')],andamento=filaDev+emDev+emVal,done=cnt[SI('Concluído')],p=pc(done);
- const tb=base.filter(c=>c.tipo==='bi').length,tr=N-tb;
+ const tb=base.filter(c=>c.tipo==='bi').length,tr=base.filter(c=>c.tipo==='rel').length,tou=N-tb-tr;
  // atividade: mudanças de status + criações + edições por dia (14 dias)
  const day=864e5,t0=new Date();t0.setHours(0,0,0,0);const D=14,act=Array(D).fill(0);
  const put=s=>{const t=Date.parse(s);if(!t)return;const i=D-1-Math.floor((t0.getTime()+day-1-t)/day);if(i>=0&&i<D)act[i]++};
@@ -637,7 +639,7 @@ function renderDash(){
  const ring=`<svg class="ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="${R}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="19" cy="19" r="${R}" fill="none" stroke="${cor(SI('Concluído'))}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(p/100*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 19 19)"/></svg>`;
  const kpi=(l,n,s,extra='',dot='')=>`<div class="kpi"><span class="kl">${dot?`<i class="kdot" style="background:${dot}"></i>`:''}${l}</span><span class="kn">${n}</span>${extra}<span class="ks">${s}</span></div>`;
  const kp=[
-  kpi(([fr?respLabel():'',ft?PLURAL[ft]:'',fa?AREAS[fa]:''].filter(Boolean).join(' · ')||'Cards no backlog')+(fr?` <a href="#" class="kclr" data-frclr title="Mostrar todos os responsáveis">✕ limpar filtro</a>`:''),N,`<b>${tb}</b> BI · <b>${tr}</b> Relatório`,`<span class="split" style="grid-column:2;grid-row:2;width:64px;align-self:center"><i style="width:${N?tb*100/N:0}%;background:var(--solid)"></i><i style="width:${N?tr*100/N:0}%;background:var(--silver)"></i></span>`),
+  kpi(([fr?respLabel():'',fa?AREAS[fa]:''].filter(Boolean).join(' · ')||'Cards no backlog')+(fr?` <a href="#" class="kclr" data-frclr title="Mostrar todos os responsáveis">✕ limpar filtro</a>`:''),N,`<b>${tb}</b> BI · <b>${tr}</b> Relatórios · <b>${tou}</b> outras áreas`,`<span class="split" style="grid-column:2;grid-row:2;width:64px;align-self:center"><i style="width:${N?tb*100/N:0}%;background:var(--solid)"></i><i style="width:${N?tr*100/N:0}%;background:var(--silver)"></i><i style="width:${N?tou*100/N:0}%;background:#4c9aff"></i></span>`),
   kpi('Em levantamento',levant,`<b>${cnt[0]}</b> levantando · <b>${cnt[1]}</b> escrevendo`,'',cor(0)),
   kpi('Em desenvolvimento',andamento,`<b>${filaDev}</b> na fila · <b>${emDev}</b> desenvolvendo · <b>${emVal}</b> em validação`,'',cor(SI('Em desenvolvimento'))),
   kpi('Concluídos',`${done}<small>/${N}</small>`,`${p}% do backlog entregue`,ring),
@@ -648,11 +650,11 @@ function renderDash(){
  const pr=[['Alta','var(--solid)'],['Média','var(--silver)'],['Baixa','var(--line)']].map(([x,c])=>[x,c,base.filter(c2=>c2.prioridade===x).length]);
  const sb=(arr)=>arr.map(([x,c,n])=>n?`<i style="width:${n*100/Math.max(1,N)}%;background:${c}" title="${x}: ${n}"></i>`:'').join('');
  const lg=(arr)=>arr.map(([x,c,n])=>`<span><i style="background:${c}"></i>${x} <b style="color:var(--ink)">${n}</b></span>`).join('');
- const tp=[['BI','var(--solid)',tb],['Relatório','var(--silver)',tr]];
+ const tp=[...Object.entries(AREAS).map(([k,n])=>[n,ACOR[k],base.filter(c=>c.area===k).length]),['Sem área','var(--line)',base.filter(c=>!c.area).length]].filter(x=>x[2]);
  const ld=cnt[0]?Math.round(base.filter(c=>c.status===STATUS[0]).reduce((s,c)=>s+(Date.now()-(Date.parse(c.criadoEm)||Date.now()))/day,0)/cnt[0]):0;
  el.innerHTML=`<div class="kpis">${kp}</div>
  <div class="dflow"><section class="pipe" aria-label="Fluxo de status"><div class="dph">Fluxo dos cards<small>${fs?`Filtrando por ${esc(fs)} · <a href="#" data-dst="">limpar</a>`:'Clique em uma etapa para filtrar a lista'}</small></div><div class="stages">${stages}</div><div class="dist" aria-hidden="true">${dist}</div></section>
- <section class="side2"><div class="dmb"><div class="dmh">Prioridade<small>${N} card(s)</small></div><div class="sb">${sb(pr)}</div><div class="lg2">${lg(pr)}</div></div><div class="dmb"><div class="dmh">Tipo<small>${ft?'filtrado':'todos'}</small></div><div class="sb">${sb(tp)}</div><div class="lg2">${lg(tp)}</div></div>${cnt[0]?`<div class="dmb"><div class="dmh">Idade média em levantamento<small>${ld} dia(s)</small></div></div>`:''}</section></div>`;
+ <section class="side2"><div class="dmb"><div class="dmh">Prioridade<small>${N} card(s)</small></div><div class="sb">${sb(pr)}</div><div class="lg2">${lg(pr)}</div></div><div class="dmb"><div class="dmh">Área<small>${fa?'filtrado':'todas'}</small></div><div class="sb">${sb(tp)}</div><div class="lg2">${lg(tp)}</div></div>${cnt[0]?`<div class="dmb"><div class="dmh">Idade média em levantamento<small>${ld} dia(s)</small></div></div>`:''}</section></div>`;
  el.insertAdjacentHTML('beforeend',respTable(baseAll));
  if(!dashAnimDone&&N){el.classList.add('anim');dashAnimDone=true;setTimeout(()=>el.classList.remove('anim'),1400)}
 }
@@ -707,16 +709,16 @@ async function askGemini(prompt,signal){
  try{return JSON.parse(t)}catch(_){const m=t.match(/[{\[][\s\S]*[}\]]/);if(m)try{return JSON.parse(m[0])}catch(__){}throw{code:'invalid_json'}}
 }
 const AIERR={not_granted:'A IA não foi liberada nesta visualização.',sampling_disabled:'A IA não está disponível para esta conta.',rate_limited:'Muitos pedidos seguidos ou limite da conta atingido. Espere um pouco e tente de novo.',session_expired:'Sua sessão expirou. Entre de novo no Claude.',refused:'A IA não respondeu a esse pedido. Reescreva o pedido.',invalid_json:'A resposta veio incompleta. Clique de novo.',empty_completion:'A IA não devolveu nada. Tente um pedido mais curto.',prompt_too_large:'O card está grande demais para a IA. Encurte a descrição.',bad_key:'O Gemini recusou a chave. Confira a chave em Configurar Gemini.',no_key:'Configure a chave do Gemini para usar a IA.'};
-function curCard(){return{titulo:d.titulo,como:d.como,quero:d.quero,para:d.para,descricao:d.descricao,filtros:vals('filtros'),...(d.tipo==='bi'?{params:paramsOk(),comps:vals('comps')}:{colunas:vals('colunas')}),criterios:d.criterios.split('\n').map(s=>s.trim()).filter(Boolean)}}
+function curCard(){return{titulo:d.titulo,como:d.como,quero:d.quero,para:d.para,descricao:d.descricao,...(ESP(d.tipo)?{filtros:vals('filtros')}:{}),...(d.tipo==='bi'?{params:paramsOk(),comps:vals('comps')}:d.tipo==='rel'?{colunas:vals('colunas')}:{}),criterios:d.criterios.split('\n').map(s=>s.trim()).filter(Boolean)}}
 async function aiRun(mode){
  if(aiBusy)return;
  if(!sampleFn&&!gem.key){$('#gemCfg').hidden=false;$('#gemKey').focus();$('#aiMsg').textContent='Conecte o Gemini para usar a IA.';return}
  const pedido=$('#aiIn').value.trim();
  if(mode==='fill'&&!pedido&&!d.titulo.trim()){$('#aiMsg').textContent='Escreva o pedido do cliente no campo acima.';$('#aiIn').focus();return}
  const bi=d.tipo==='bi';
- const shape=`{"titulo":string,"como":string,"quero":string,"para":string,"descricao":string,"filtros":[string],${bi?`"params":[{"nome":string,"grafico":string}],"comps":[string]`:`"colunas":[string]`},"criterios":[string]}`;
+ const shape=`{"titulo":string,"como":string,"quero":string,"para":string,"descricao":string,${bi?`"filtros":[string],"params":[{"nome":string,"grafico":string}],"comps":[string],`:d.tipo==='rel'?`"filtros":[string],"colunas":[string],`:''}"criterios":[string]}`;
  const prompt=`Você ajuda um analista de requisitos a escrever cards de histórias de usuário para o sistema Eco-Maida. Escreva em português do Brasil, claro e objetivo, no estilo de um card do Jira.
-Tipo do card: ${bi?'BI (painel com filtros em tela, parâmetros exibidos com tipo de gráfico e comparativos)':'Relatório (filtros e colunas)'}.
+Área do card: ${bi?'BI (painel com filtros em tela, parâmetros exibidos com tipo de gráfico e comparativos)':d.tipo==='rel'?'Relatório (filtros e colunas)':(AREAS[d.area]||'sem área definida')+' (requisito de negócio, tela ou processo; não é painel nem relatório)'}.
 ${mode==='fill'?'Tarefa: monte o card a partir do pedido do cliente, aproveitando e mantendo o que já está preenchido no card atual.':'Tarefa: revise o card atual. Melhore a redação, corrija português, deixe os critérios de aceite testáveis e complete o que faltar, sem inventar regras de negócio novas.'}
 Pedido do cliente: ${pedido||'(não informado)'}
 Card atual (JSON): ${JSON.stringify(curCard())}
@@ -751,7 +753,7 @@ Responda somente com um objeto JSON neste formato: ${shape}`;
 document.addEventListener('input',e=>{
  const el=e.target;
  if(el.id==='cText'){mSel=0;openMentions();return}
- if(el.dataset.f){d[el.dataset.f]=el.value;dirty=true;grow(el);save()}
+ if(el.dataset.f){if(el.dataset.f==='area'){setArea(el.value);return}d[el.dataset.f]=el.value;dirty=true;grow(el);save()}
  else if(el.dataset.l){const k=el.dataset.l,i=+el.dataset.i;if(k==='params')d.params[i].nome=el.value;else d[k][i]=el.value;save()}
  else if(el.dataset.link!==undefined){d.links[el.dataset.link]=el.value;save();linkUi(el)}
  else if(el.dataset.g!==undefined){d.params[+el.dataset.g].grafico=el.value;save()}
@@ -777,9 +779,9 @@ document.addEventListener('click',async e=>{
  if(e.target.id==='lb'){$('#lb').hidden=true;return}
  const bk=e.target.closest('#toBacklog');if(bk){e.preventDefault();history.pushState(null,'',location.pathname);route();return}
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.type){if(d.id&&cards.some(c=>c.id===d.id))return;d.tipo=b.dataset.type;renderTipos();renderExtra();save()}
+ if(b.dataset.type){setArea(d.area===b.dataset.type?'':b.dataset.type)}
  else if(b.dataset.ft!==undefined){ft=b.dataset.ft;if(ft==='')fa='';renderCards()}
- else if(b.dataset.fa!==undefined){fa=fa===b.dataset.fa?'':b.dataset.fa;renderCards()}
+ else if(b.dataset.fa!==undefined){fa=b.dataset.fa===''?'':(fa===b.dataset.fa?'':b.dataset.fa);renderCards()}
  else if(b.id==='btnMe'){openProfile()}
  else if(b.id==='pClose'){$('#pmodal').hidden=true}
  else if(b.id==='pGoogle'){setFoto(googlePhoto)}

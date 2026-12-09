@@ -594,6 +594,7 @@ textarea.inl.rhide{display:none}
 @media(max-width:900px){.rt-h{display:none}.rt-r{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.rt-r .rt-v:not(:nth-child(2)){display:none}.rt-bar{grid-column:1/-1}}
 @media(max-width:1000px){.stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .kclr{margin-left:6px;font-size:11px;font-weight:500;color:var(--silver);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:1px 7px}.kclr:hover{color:var(--ink);border-color:var(--silver)}
+.achips{display:flex;flex-wrap:wrap;gap:6px;border:0;overflow:visible}.achips button{border:1px solid var(--line)!important;border-radius:999px;height:30px;padding:0 12px}.ico.gen svg{width:12px;height:12px}#extra[hidden]{display:none}
 /* celular: regras finais (vêm por último para vencer as anteriores) */
 @media(max-width:900px){.issue{grid-template-columns:minmax(0,1fr);gap:20px}.side{position:static}}
 @media(max-width:600px){
@@ -698,7 +699,7 @@ textarea.inl.rhide{display:none}
     <div class="issue">
       <div class="leftcol">
     <form id="form" autocomplete="off">
-      <div class="tipow" id="tipoNovo"><span class="tlabel">Tipo do card</span><div class="tipos" role="tablist" aria-label="Tipo do card"><button type="button" data-type="bi"></button><button type="button" data-type="rel"></button></div><span class="tnote">Depois de salvo, o tipo não muda.</span></div><div class="tbadge" id="tipoBadge" hidden></div>
+      <div class="tipow" id="tipoNovo"><span class="tlabel">Área do card</span><div class="tipos achips" id="areaChips" role="group" aria-label="Área do card"></div><span class="tnote">BI e Relatórios mostram filtros, parâmetros e colunas. As outras áreas ficam só com história, descrição e critérios. Dá para trocar depois no campo Área.</span></div><div class="tbadge" id="tipoBadge" hidden></div>
       <input id="f-titulo" class="inl" data-f="titulo" maxlength="500" placeholder="Resumo do card" aria-label="Resumo">
       <details class="aibox" id="aiBox" hidden>
         <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" fill="currentColor"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="currentColor"/></svg><b>Escrever com IA</b><span>Descreva o pedido e a IA monta o card com o que conhece do SASSEPE. Você revisa e salva.</span></summary>
@@ -758,8 +759,8 @@ textarea.inl.rhide{display:none}
       <h2>Informações</h2>
       <div class="det">
         <div class="f"><span>Responsável</span><div class="rpick"><button type="button" class="rbtn" id="respBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="respPop"><span id="respAv"></span><span id="respName" class="rname">Sem responsável</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="rpop" id="respPop" hidden><input id="respQ" type="search" placeholder="Buscar pessoa do time" aria-label="Buscar pessoa do time" autocomplete="off"><div id="respList" role="listbox" aria-label="Pessoas que usam o Requisita"></div><p class="rfoot" id="respFoot"></p></div></div><button type="button" class="lnk" id="respMe" hidden>Atribuir a mim</button></div>
-        <div class="f"><span>Área</span><select data-f="area" aria-label="Área"><option value="">Sem área</option><option value="regulacao">Regulação</option><option value="contratos">Contratos</option><option value="faturamento">Faturamento</option><option value="contas_receber">Contas a Receber</option></select></div>
-        <div class="f"><span>Tipo</span><div class="fixed" id="tipoFix"></div></div>
+        <div class="f"><span>Área</span><select data-f="area" aria-label="Área"><option value="">Sem área</option><option value="bi">BI</option><option value="rel">Relatórios</option><option value="regulacao">Regulação</option><option value="contratos">Contratos</option><option value="faturamento">Faturamento</option><option value="contas_receber">Contas a Receber</option><option value="credenciamento">Credenciamento</option></select></div>
+        
         <div class="f"><span>Prioridade</span><select data-f="prioridade" aria-label="Prioridade"><option>Baixa</option><option>Média</option><option>Alta</option></select></div>
         <div class="f"><span>Sistema</span><div class="fixed">Eco-Maida</div></div>
         <div class="f"><label for="lk-Cervello">Link do Cervello</label><div class="lkr"><input class="inl" type="url" id="lk-Cervello" data-link="Cervello" placeholder="https://…"></div></div>
@@ -786,5 +787,5 @@ textarea.inl.rhide{display:none}
 <div class="lb" id="lb" hidden><img id="lbImg" alt=""><button type="button" class="lbx" id="lbClose" aria-label="Fechar">×</button></div>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastUndo">Desfazer</button></div>
 
-<script src="app.js?v=20261203d"></script>
+<script src="app.js?v=20261209a"></script>
 </body></html>
